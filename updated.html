@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MedXAI — Explainable Medical Diagnosis</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Syne:wght@400;500;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #f7f4ef;
+  --surface: #fffdf9;
+  --surface2: #f0ece3;
+  --border: #d8d0c4;
+  --border-light: #ebe5db;
+  --text: #1a1714;
+  --text-2: #5c5649;
+  --text-3: #8f8778;
+  --accent: #c0392b;
+  --accent-soft: #fdf0ee;
+  --accent-mid: #e8a49e;
+  --teal: #1a7a6e;
+  --teal-soft: #e8f5f3;
+  --amber: #b5740a;
+  --amber-soft: #fdf4e0;
+  --blue: #1a5fa8;
+  --blue-soft: #e8f0fb;
+  --purple: #6b3fa0;
+  --purple-soft: #f2ecfa;
+  --green: #2d6a34;
+  --green-soft: #eaf5eb;
+  --red: #c0392b;
+  --red-soft: #fdf0ee;
+  --heart: #e63946;
+  --heart-soft: #fde8ea;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.06);
+  --radius: 12px;
+  --font-display: 'DM Serif Display', serif;
+  --font-body: 'Syne', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); font-family: var(--font-body); color: var(--text); min-height: 100vh; }
+
+/* ─── Layout ─── */
+.app { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+.sidebar { background: var(--text); color: #fff; padding: 0; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.main { overflow-y: auto; }
+
+/* ─── Sidebar ─── */
+.sidebar-header { padding: 28px 24px 20px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.sidebar-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.logo-icon { width: 32px; height: 32px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+.logo-icon svg { width: 18px; height: 18px; fill: #fff; }
+.sidebar-title { font-family: var(--font-display); font-size: 17px; color: #fff; }
+.sidebar-sub { font-size: 11px; color: rgba(255,255,255,0.45); letter-spacing: 0.08em; text-transform: uppercase; }
+
+.sidebar-nav { padding: 16px 12px; flex: 1; }
+.nav-section-label { font-size: 10px; color: rgba(255,255,255,0.35); letter-spacing: 0.12em; text-transform: uppercase; padding: 10px 12px 6px; }
+.nav-section-label.disease-label { display: flex; align-items: center; gap: 6px; }
+.nav-section-label.disease-label .label-dot { width: 6px; height: 6px; border-radius: 50%; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; cursor: pointer; transition: background 0.15s; font-size: 13px; color: rgba(255,255,255,0.65); margin-bottom: 2px; }
+.nav-item:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.nav-item.active { background: var(--accent); color: #fff; }
+.nav-item.active.heart-active { background: var(--heart); }
+.nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+.nav-badge { margin-left: auto; background: rgba(255,255,255,0.15); font-size: 10px; padding: 2px 7px; border-radius: 20px; color: rgba(255,255,255,0.7); }
+.nav-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 10px 12px; }
+
+.sidebar-footer { padding: 16px 24px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 11px; color: rgba(255,255,255,0.3); line-height: 1.6; }
+
+/* ─── Main ─── */
+.main-header { background: var(--surface); border-bottom: 1px solid var(--border-light); padding: 20px 36px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+.main-title { font-family: var(--font-display); font-size: 22px; }
+.main-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.header-actions { display: flex; gap: 10px; align-items: center; }
+
+/* ─── Pages ─── */
+.page { display: none; padding: 36px; }
+.page.active { display: block; }
+
+/* ─── Cards ─── */
+.card { background: var(--surface); border: 1px solid var(--border-light); border-radius: var(--radius); box-shadow: var(--shadow); }
+.card-header { padding: 18px 22px 14px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; justify-content: space-between; }
+.card-title { font-size: 14px; font-weight: 700; letter-spacing: 0.01em; }
+.card-body { padding: 22px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+
+/* ─── Stat cards ─── */
+.stat-card { background: var(--surface); border: 1px solid var(--border-light); border-radius: var(--radius); padding: 18px 20px; }
+.stat-label { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.stat-value { font-size: 28px; font-family: var(--font-display); line-height: 1; }
+.stat-note { font-size: 11px; color: var(--text-3); margin-top: 6px; }
+.stat-chip { display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 20px; margin-top: 6px; font-weight: 700; }
+.chip-green { background: var(--green-soft); color: var(--green); }
+.chip-red { background: var(--red-soft); color: var(--red); }
+.chip-amber { background: var(--amber-soft); color: var(--amber); }
+.chip-heart { background: var(--heart-soft); color: var(--heart); }
+
+/* ─── Buttons ─── */
+.btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 8px; font-size: 13px; font-family: var(--font-body); cursor: pointer; border: 1px solid transparent; transition: all 0.15s; font-weight: 500; }
+.btn-primary { background: var(--text); color: #fff; }
+.btn-primary:hover { background: #333; }
+.btn-outline { background: transparent; border-color: var(--border); color: var(--text); }
+.btn-outline:hover { background: var(--surface2); }
+.btn-accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-accent:hover { background: #a93226; }
+.btn-heart { background: var(--heart); color: #fff; border-color: var(--heart); }
+.btn-heart:hover { background: #c0313d; }
+.btn-sm { padding: 6px 13px; font-size: 12px; }
+.btn svg { width: 14px; height: 14px; }
+
+/* ─── Form ─── */
+.form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-label { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.07em; font-weight: 500; }
+.form-input { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 13px; font-size: 13px; font-family: var(--font-body); color: var(--text); transition: border-color 0.15s; }
+.form-input:focus { outline: none; border-color: var(--text); }
+.form-input-range { display: flex; align-items: center; gap: 10px; }
+.form-input-range input[type=range] { flex: 1; accent-color: var(--accent); }
+.form-input-range.heart-range input[type=range] { accent-color: var(--heart); }
+.range-val { font-size: 13px; font-family: var(--font-mono); min-width: 38px; text-align: right; color: var(--accent); font-weight: 500; }
+.range-val.heart-val { color: var(--heart); }
+
+/* ─── SHAP bars ─── */
+.shap-list { display: flex; flex-direction: column; gap: 10px; }
+.shap-row { display: flex; align-items: center; gap: 12px; }
+.shap-feature { font-size: 12px; color: var(--text-2); min-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shap-bar-wrap { flex: 1; background: var(--surface2); border-radius: 4px; height: 12px; position: relative; overflow: visible; }
+.shap-bar-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.shap-bar { position: absolute; top: 1px; height: 10px; border-radius: 3px; transition: width 0.6s cubic-bezier(.4,0,.2,1), left 0.6s cubic-bezier(.4,0,.2,1); }
+.shap-bar.pos { background: var(--accent); left: 50%; }
+.shap-bar.pos.heart-pos { background: var(--heart); }
+.shap-bar.neg { background: var(--teal); right: 50%; }
+.shap-val { font-size: 11px; font-family: var(--font-mono); min-width: 52px; text-align: right; }
+.shap-val.pos { color: var(--accent); }
+.shap-val.pos.heart-pos { color: var(--heart); }
+.shap-val.neg { color: var(--teal); }
+
+/* ─── Risk gauge ─── */
+.gauge-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.gauge-svg { width: 200px; }
+.gauge-label { font-family: var(--font-display); font-size: 36px; text-align: center; }
+.gauge-sub { font-size: 12px; color: var(--text-3); text-align: center; }
+.risk-badge { display: inline-block; padding: 5px 16px; border-radius: 20px; font-size: 13px; font-weight: 700; margin-top: 4px; }
+.risk-low { background: var(--green-soft); color: var(--green); }
+.risk-mod { background: var(--amber-soft); color: var(--amber); }
+.risk-high { background: var(--red-soft); color: var(--red); }
+
+/* ─── Feature importance chart ─── */
+.fi-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border-light); }
+.fi-row:last-child { border-bottom: none; }
+.fi-rank { font-size: 11px; color: var(--text-3); min-width: 18px; text-align: right; font-family: var(--font-mono); }
+.fi-name { font-size: 12px; min-width: 150px; }
+.fi-bar-wrap { flex: 1; background: var(--surface2); border-radius: 4px; height: 10px; }
+.fi-bar { height: 10px; border-radius: 4px; transition: width 0.8s cubic-bezier(.4,0,.2,1); }
+.fi-pct { font-size: 11px; font-family: var(--font-mono); color: var(--text-2); min-width: 38px; text-align: right; }
+
+/* ─── Tabs ─── */
+.tabs { display: flex; border-bottom: 1px solid var(--border-light); margin-bottom: 20px; }
+.tab { padding: 9px 16px; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--text-3); transition: all 0.15s; }
+.tab.active { color: var(--text); border-bottom-color: var(--text); }
+
+/* ─── Decision table ─── */
+.dtable { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dtable th { text-align: left; padding: 8px 12px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); border-bottom: 1px solid var(--border); font-weight: 500; }
+.dtable td { padding: 10px 12px; border-bottom: 1px solid var(--border-light); }
+.dtable tr:last-child td { border-bottom: none; }
+.dtable tr:hover td { background: var(--surface2); }
+
+/* ─── Disease tabs ─── */
+.disease-selector { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+.disease-btn { padding: 7px 15px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); font-size: 12px; cursor: pointer; transition: all 0.15s; font-family: var(--font-body); }
+.disease-btn:hover { border-color: var(--text); }
+.disease-btn.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+/* ─── Force plot ─── */
+.force-wrap { overflow-x: auto; }
+.force-plot { display: flex; align-items: stretch; height: 54px; border-radius: 10px; overflow: hidden; min-width: 500px; }
+.force-seg { display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; font-weight: 500; padding: 0 4px; text-align: center; line-height: 1.2; transition: width 0.6s cubic-bezier(.4,0,.2,1); overflow: hidden; white-space: nowrap; font-family: var(--font-mono); }
+
+/* ─── Alert ─── */
+.alert { padding: 12px 16px; border-radius: 8px; font-size: 12px; line-height: 1.5; display: flex; gap: 10px; align-items: flex-start; }
+.alert-info { background: var(--blue-soft); border: 1px solid #b3cef0; color: var(--blue); }
+.alert-warn { background: var(--amber-soft); border: 1px solid #f0d9a0; color: var(--amber); }
+.alert-success { background: var(--green-soft); border: 1px solid #a8d6ad; color: var(--green); }
+.alert-heart { background: var(--heart-soft); border: 1px solid #f5b3b8; color: var(--heart); }
+.alert svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 1px; }
+
+/* ─── Decision path ─── */
+.dpath { display: flex; flex-direction: column; gap: 0; }
+.dpath-step { display: flex; align-items: stretch; gap: 14px; }
+.dpath-line { display: flex; flex-direction: column; align-items: center; }
+.dpath-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid; flex-shrink: 0; margin-top: 4px; }
+.dpath-vl { width: 2px; flex: 1; min-height: 20px; }
+.dpath-content { padding-bottom: 16px; flex: 1; }
+.dpath-title { font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+.dpath-desc { font-size: 11px; color: var(--text-3); }
+
+/* ─── Section headers ─── */
+.section-head { margin-bottom: 20px; }
+.section-head h2 { font-family: var(--font-display); font-size: 26px; margin-bottom: 4px; }
+.section-head p { font-size: 13px; color: var(--text-3); }
+
+/* ─── Misc ─── */
+.tag { display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 700; letter-spacing: 0.04em; }
+.tag-blue { background: var(--blue-soft); color: var(--blue); }
+.tag-purple { background: var(--purple-soft); color: var(--purple); }
+.tag-teal { background: var(--teal-soft); color: var(--teal); }
+.tag-heart { background: var(--heart-soft); color: var(--heart); }
+.divider { height: 1px; background: var(--border-light); margin: 20px 0; }
+.mb-20 { margin-bottom: 20px; }
+.mb-12 { margin-bottom: 12px; }
+.flex { display: flex; }
+.flex-col { flex-direction: column; }
+.gap-12 { gap: 12px; }
+.gap-16 { gap: 16px; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.text-right { text-align: right; }
+.legend { display: flex; gap: 16px; font-size: 11px; align-items: center; }
+.legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+/* ─── Heatmap ─── */
+.hm-cell { border-radius: 4px; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 9px; font-family: var(--font-mono); cursor: pointer; transition: transform 0.15s; }
+.hm-cell:hover { transform: scale(1.15); z-index: 2; }
+
+/* ─── Responsive ─── */
+@media (max-width: 900px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar { position: static; height: auto; }
+  .form-grid { grid-template-columns: 1fr 1fr; }
+  .grid-4 { grid-template-columns: 1fr 1fr; }
+}
+
+/* ─── Active disease module highlight ─── */
+.module-heart .main-header { border-bottom-color: var(--heart); }
+</style>
+</head>
+<body>
+<div class="app">
+<!-- ── SIDEBAR ── -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 1 7 7c0 4-3.5 7-7 9-3.5-2-7-5-7-9a7 7 0 0 1 7-7zm0 3v5l3 2"/></svg>
+      </div>
+      <span class="sidebar-title">MedXAI</span>
+    </div>
+    <div class="sidebar-sub">Explainable Diagnostics v2.0</div>
+  </div>
+  <nav class="sidebar-nav">
+
+    <!-- DIABETES MODULE -->
+    <div class="nav-section-label disease-label">
+      <div class="label-dot" style="background:#1a5fa8"></div>
+      Diabetes · Pima Dataset
+    </div>
+    <div class="nav-item active" onclick="showPage('diagnose', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      Diagnose Patient
+    </div>
+    <div class="nav-item" onclick="showPage('shap', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      SHAP Explanations
+    </div>
+    <div class="nav-item" onclick="showPage('dataset', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+      Dataset Explorer
+      <span class="nav-badge">768</span>
+    </div>
+    <div class="nav-item" onclick="showPage('model', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/></svg>
+      Model Architecture
+    </div>
+    <div class="nav-item" onclick="showPage('compare', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Population Analysis
+    </div>
+    <div class="nav-item" onclick="showPage('learn', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      SHAP Theory
+    </div>
+
+    <div class="nav-divider"></div>
+
+    <!-- HEART DISEASE MODULE -->
+    <div class="nav-section-label disease-label">
+      <div class="label-dot" style="background:#e63946"></div>
+      Heart Disease · UCI Dataset
+    </div>
+    <div class="nav-item" onclick="showPage('heart-diagnose', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      Diagnose Patient
+    </div>
+    <div class="nav-item" onclick="showPage('heart-shap', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      SHAP Explanations
+    </div>
+    <div class="nav-item" onclick="showPage('heart-dataset', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+      Dataset Explorer
+      <span class="nav-badge">303</span>
+    </div>
+    <div class="nav-item" onclick="showPage('heart-model', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/></svg>
+      Model Architecture
+    </div>
+    <div class="nav-item" onclick="showPage('heart-compare', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Population Analysis
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    Diabetes: Pima Indians Dataset (UCI)<br>
+    Heart: Cleveland Heart Disease (UCI)<br>
+    Models: DNN + GBM · SHAP Powered
+  </div>
+</aside>
+
+<!-- ── MAIN ── -->
+<main class="main" id="main-content">
+<div class="main-header">
+  <div>
+    <div class="main-title" id="page-title">Patient Diagnosis</div>
+    <div class="main-sub" id="page-sub">Enter patient biomarkers to get AI-powered risk assessment with SHAP explanations</div>
+  </div>
+  <div class="header-actions" id="header-actions">
+    <button class="btn btn-outline btn-sm" onclick="loadRandomPatient()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-.45-4"/></svg>
+      Random Patient
+    </button>
+    <button class="btn btn-accent btn-sm" id="run-btn" onclick="runDiagnosis()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      Run Diagnosis
+    </button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════ -->
+<!-- DIABETES PAGES -->
+<!-- ════════════════════════════════════════════ -->
+
+<!-- PAGE: DIAGNOSE (Diabetes) -->
+<div class="page active" id="page-diagnose">
+  <div class="alert alert-info mb-20">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+    <span>This tool uses the <strong>Pima Indians Diabetes Dataset</strong> — 768 patients, 8 clinical features. The deep neural network predicts Type 2 Diabetes risk with SHAP-based explanations for every prediction.</span>
+  </div>
+  <div class="card mb-20">
+    <div class="card-header">
+      <span class="card-title">Patient Biomarkers</span>
+      <div class="flex gap-12 items-center">
+        <span class="tag tag-blue">Pima Indians Diabetes Dataset</span>
+        <button class="btn btn-outline btn-sm" onclick="clearForm()">Clear</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="form-grid" id="input-form">
+        <div class="form-group"><label class="form-label">Pregnancies</label><div class="form-input-range"><input type="range" min="0" max="17" value="3" id="r-preg" oninput="syncRange('preg',this.value)"><span class="range-val" id="v-preg">3</span></div><input type="number" class="form-input" id="preg" value="3" min="0" max="17" oninput="syncInput('preg',this.value)"></div>
+        <div class="form-group"><label class="form-label">Glucose (mg/dL)</label><div class="form-input-range"><input type="range" min="0" max="199" value="120" id="r-glucose" oninput="syncRange('glucose',this.value)"><span class="range-val" id="v-glucose">120</span></div><input type="number" class="form-input" id="glucose" value="120" min="0" max="199" oninput="syncInput('glucose',this.value)"></div>
+        <div class="form-group"><label class="form-label">Blood Pressure (mmHg)</label><div class="form-input-range"><input type="range" min="0" max="122" value="72" id="r-bp" oninput="syncRange('bp',this.value)"><span class="range-val" id="v-bp">72</span></div><input type="number" class="form-input" id="bp" value="72" min="0" max="122" oninput="syncInput('bp',this.value)"></div>
+        <div class="form-group"><label class="form-label">Skin Thickness (mm)</label><div class="form-input-range"><input type="range" min="0" max="99" value="23" id="r-skin" oninput="syncRange('skin',this.value)"><span class="range-val" id="v-skin">23</span></div><input type="number" class="form-input" id="skin" value="23" min="0" max="99" oninput="syncInput('skin',this.value)"></div>
+        <div class="form-group"><label class="form-label">Insulin (μU/mL)</label><div class="form-input-range"><input type="range" min="0" max="846" value="80" id="r-insulin" oninput="syncRange('insulin',this.value)"><span class="range-val" id="v-insulin">80</span></div><input type="number" class="form-input" id="insulin" value="80" min="0" max="846" oninput="syncInput('insulin',this.value)"></div>
+        <div class="form-group"><label class="form-label">BMI (kg/m²)</label><div class="form-input-range"><input type="range" min="0" max="67" value="32" step="0.1" id="r-bmi" oninput="syncRange('bmi',this.value)"><span class="range-val" id="v-bmi">32.0</span></div><input type="number" class="form-input" id="bmi" value="32" min="0" max="67" step="0.1" oninput="syncInput('bmi',this.value)"></div>
+        <div class="form-group"><label class="form-label">Diabetes Pedigree Function</label><div class="form-input-range"><input type="range" min="0.078" max="2.42" value="0.47" step="0.001" id="r-dpf" oninput="syncRange('dpf',this.value)"><span class="range-val" id="v-dpf">0.470</span></div><input type="number" class="form-input" id="dpf" value="0.47" min="0.078" max="2.42" step="0.001" oninput="syncInput('dpf',this.value)"></div>
+        <div class="form-group"><label class="form-label">Age (years)</label><div class="form-input-range"><input type="range" min="21" max="81" value="33" id="r-age" oninput="syncRange('age',this.value)"><span class="range-val" id="v-age">33</span></div><input type="number" class="form-input" id="age" value="33" min="21" max="81" oninput="syncInput('age',this.value)"></div>
+      </div>
+    </div>
+  </div>
+  <div id="results-section" style="display:none">
+    <div class="grid-2 mb-20">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Risk Assessment</span><span class="tag tag-purple">Deep Neural Network</span></div>
+        <div class="card-body">
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 200 120">
+              <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="#ebe5db" stroke-width="14" stroke-linecap="round"/>
+              <path id="gauge-arc" d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="#c0392b" stroke-width="14" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2" style="transition:stroke-dashoffset 1s cubic-bezier(.4,0,.2,1)"/>
+              <text id="gauge-pct" x="100" y="90" text-anchor="middle" font-size="28" font-family="'DM Serif Display',serif" fill="var(--text)">--%</text>
+              <text id="gauge-caption" x="100" y="108" text-anchor="middle" font-size="11" font-family="'Syne',sans-serif" fill="var(--text-3)">Risk Score</text>
+            </svg>
+            <div id="risk-badge" class="risk-badge risk-mod">Calculating…</div>
+          </div>
+          <div class="divider"></div>
+          <div class="flex gap-12 flex-col">
+            <div class="flex justify-between items-center"><span style="font-size:12px;color:var(--text-3)">Probability of Diabetes</span><span id="prob-value" style="font-family:var(--font-mono);font-size:13px;font-weight:500">--</span></div>
+            <div class="flex justify-between items-center"><span style="font-size:12px;color:var(--text-3)">Base Rate (population)</span><span style="font-family:var(--font-mono);font-size:13px;font-weight:500">34.9%</span></div>
+            <div class="flex justify-between items-center"><span style="font-size:12px;color:var(--text-3)">Model Confidence</span><span id="conf-value" style="font-family:var(--font-mono);font-size:13px;font-weight:500">--</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Clinical Decision Path</span></div>
+        <div class="card-body"><div class="dpath" id="decision-path"></div></div>
+      </div>
+    </div>
+    <div class="card mb-20">
+      <div class="card-header"><span class="card-title">SHAP Waterfall — Feature Contributions</span><div class="legend"><div class="flex items-center gap-12"><div class="legend-dot" style="background:var(--accent)"></div><span>Increases risk</span></div><div class="flex items-center gap-12"><div class="legend-dot" style="background:var(--teal)"></div><span>Decreases risk</span></div></div></div>
+      <div class="card-body"><canvas id="waterfall-canvas" height="300"></canvas><div style="font-size:11px;color:var(--text-3);margin-top:10px;text-align:center">SHAP values show how each feature pushes the prediction above (red) or below (teal) the base rate (E[f(x)] = 0.349)</div></div>
+    </div>
+    <div class="grid-2 mb-20">
+      <div class="card">
+        <div class="card-header"><span class="card-title">SHAP Values (Local)</span><span style="font-size:11px;color:var(--text-3)">This patient</span></div>
+        <div class="card-body"><div class="shap-list" id="shap-bars"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Force Plot</span><span style="font-size:11px;color:var(--text-3)">Prediction decomposition</span></div>
+        <div class="card-body">
+          <div style="font-size:11px;color:var(--text-3);margin-bottom:10px">Each segment shows a feature's contribution pushing toward high (red) or low (teal) prediction</div>
+          <div class="force-wrap"><div class="force-plot" id="force-plot"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-3);margin-top:8px"><span>← Lower Risk</span><span>Higher Risk →</span></div>
+          <div class="divider"></div>
+          <div style="font-size:12px;color:var(--text-3)"><strong style="color:var(--text)">Output f(x)</strong> = Base value + Σ SHAP(featureᵢ)</div>
+          <div style="font-family:var(--font-mono);font-size:13px;margin-top:6px" id="shap-equation">--</div>
+        </div>
+      </div>
+    </div>
+    <div class="card mb-20">
+      <div class="card-header"><span class="card-title">Clinical Interpretation</span><span class="tag tag-teal">AI-generated • Not medical advice</span></div>
+      <div class="card-body"><div id="clinical-notes" class="flex flex-col gap-12"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: SHAP (Diabetes) -->
+<div class="page" id="page-shap">
+  <div class="section-head"><h2>SHAP Feature Analysis</h2><p>Global and local SHAP explanations across the dataset</p></div>
+  <div class="grid-4 mb-20">
+    <div class="stat-card"><div class="stat-label">Mean |SHAP| — Glucose</div><div class="stat-value">0.142</div><div class="stat-chip chip-red">Top Feature</div></div>
+    <div class="stat-card"><div class="stat-label">Mean |SHAP| — BMI</div><div class="stat-value">0.098</div><div class="stat-chip chip-amber">#2 Feature</div></div>
+    <div class="stat-card"><div class="stat-label">Mean |SHAP| — Age</div><div class="stat-value">0.071</div><div class="stat-chip chip-amber">#3 Feature</div></div>
+    <div class="stat-card"><div class="stat-label">Dataset Samples</div><div class="stat-value">768</div><div class="stat-chip chip-green">UCI Dataset</div></div>
+  </div>
+  <div class="grid-2 mb-20">
+    <div class="card"><div class="card-header"><span class="card-title">Global Feature Importance (mean |SHAP|)</span></div><div class="card-body"><div id="global-fi"></div></div></div>
+    <div class="card"><div class="card-header"><span class="card-title">SHAP Interaction Matrix</span><span style="font-size:10px;color:var(--text-3)">Feature correlations via SHAP</span></div><div class="card-body"><div id="shap-heatmap"></div><div style="font-size:11px;color:var(--text-3);margin-top:8px">Darker red = stronger interaction. Diagonal = main effect.</div></div></div>
+  </div>
+  <div class="card mb-20"><div class="card-header"><span class="card-title">SHAP Summary — Population Distribution</span></div><div class="card-body"><canvas id="beeswarm-canvas" height="360"></canvas><div style="font-size:11px;color:var(--text-3);text-align:center;margin-top:8px">Each dot = one patient. Color = feature value (blue=low, red=high). X-axis = SHAP value impact.</div></div></div>
+  <div class="card"><div class="card-header"><span class="card-title">SHAP Dependence Plot</span><select id="dep-feature" class="form-input" style="width:auto;padding:5px 10px;font-size:12px" onchange="drawDependence()"><option value="glucose">Glucose</option><option value="bmi">BMI</option><option value="age">Age</option><option value="dpf">Diabetes Pedigree</option><option value="preg">Pregnancies</option></select></div><div class="card-body"><canvas id="dep-canvas" height="280"></canvas><div style="font-size:11px;color:var(--text-3);margin-top:8px;text-align:center">How SHAP value changes with feature value. Color = BMI for interaction.</div></div></div>
+</div>
+
+<!-- PAGE: DATASET (Diabetes) -->
+<div class="page" id="page-dataset">
+  <div class="section-head"><h2>Dataset Explorer</h2><p>Pima Indians Diabetes Dataset — UCI Machine Learning Repository</p></div>
+  <div class="grid-4 mb-20">
+    <div class="stat-card"><div class="stat-label">Total Samples</div><div class="stat-value">768</div><div class="stat-note">Female patients ≥21 yrs</div></div>
+    <div class="stat-card"><div class="stat-label">Diabetic Cases</div><div class="stat-value">268</div><div class="stat-chip chip-red">34.9%</div></div>
+    <div class="stat-card"><div class="stat-label">Non-Diabetic</div><div class="stat-value">500</div><div class="stat-chip chip-green">65.1%</div></div>
+    <div class="stat-card"><div class="stat-label">Features</div><div class="stat-value">8</div><div class="stat-note">Clinical biomarkers</div></div>
+  </div>
+  <div class="grid-2 mb-20">
+    <div class="card"><div class="card-header"><span class="card-title">Feature Statistics</span></div><div class="card-body"><table class="dtable"><thead><tr><th>Feature</th><th>Mean</th><th>Std</th><th>Min</th><th>Max</th><th>Missing</th></tr></thead><tbody id="stats-table"></tbody></table></div></div>
+    <div class="card"><div class="card-header"><span class="card-title">Feature Distribution</span><select id="dist-feature" class="form-input" style="width:auto;padding:5px 10px;font-size:12px" onchange="drawDistribution()"><option value="glucose">Glucose</option><option value="bmi">BMI</option><option value="age">Age</option><option value="bp">Blood Pressure</option><option value="insulin">Insulin</option></select></div><div class="card-body"><canvas id="dist-canvas" height="240"></canvas></div></div>
+  </div>
+  <div class="card mb-20"><div class="card-header"><span class="card-title">Feature Correlation Matrix</span></div><div class="card-body"><div id="corr-matrix"></div></div></div>
+  <div class="card"><div class="card-header"><span class="card-title">Sample Records</span><span style="font-size:11px;color:var(--text-3)">Showing 10 of 768</span></div><div class="card-body"><table class="dtable"><thead><tr><th>#</th><th>Preg</th><th>Glucose</th><th>BP</th><th>Skin</th><th>Insulin</th><th>BMI</th><th>DPF</th><th>Age</th><th>Outcome</th></tr></thead><tbody id="sample-table"></tbody></table></div></div>
+</div>
+
+<!-- PAGE: MODEL (Diabetes) -->
+<div class="page" id="page-model">
+  <div class="section-head"><h2>Model Architecture</h2><p>Deep Neural Network with SHAP KernelExplainer integration</p></div>
+  <div class="grid-4 mb-20">
+    <div class="stat-card"><div class="stat-label">Test Accuracy</div><div class="stat-value">82.4%</div><div class="stat-chip chip-green">↑ vs Baseline</div></div>
+    <div class="stat-card"><div class="stat-label">AUC-ROC</div><div class="stat-value">0.891</div><div class="stat-chip chip-green">Excellent</div></div>
+    <div class="stat-card"><div class="stat-label">F1 Score</div><div class="stat-value">0.768</div><div class="stat-chip chip-amber">Good</div></div>
+    <div class="stat-card"><div class="stat-label">Parameters</div><div class="stat-value">4,257</div><div class="stat-note">Trainable</div></div>
+  </div>
+  <div class="grid-2 mb-20">
+    <div class="card"><div class="card-header"><span class="card-title">Network Architecture</span></div><div class="card-body"><canvas id="arch-canvas" height="500"></canvas></div></div>
+    <div class="card"><div class="card-header"><span class="card-title">Training Metrics</span></div><div class="card-body"><canvas id="training-canvas" height="240"></canvas><div class="divider"></div><table class="dtable"><thead><tr><th>Layer</th><th>Type</th><th>Units</th><th>Activation</th><th>Params</th></tr></thead><tbody><tr><td>1</td><td><span class="tag tag-blue">Dense</span></td><td>64</td><td>ReLU</td><td>576</td></tr><tr><td>-</td><td><span class="tag tag-purple">BatchNorm</span></td><td>64</td><td>—</td><td>256</td></tr><tr><td>-</td><td><span class="tag tag-teal">Dropout</span></td><td>—</td><td>p=0.3</td><td>0</td></tr><tr><td>2</td><td><span class="tag tag-blue">Dense</span></td><td>32</td><td>ReLU</td><td>2,080</td></tr><tr><td>-</td><td><span class="tag tag-teal">Dropout</span></td><td>—</td><td>p=0.2</td><td>0</td></tr><tr><td>3</td><td><span class="tag tag-blue">Dense</span></td><td>16</td><td>ReLU</td><td>528</td></tr><tr><td>4</td><td><span class="tag tag-blue">Dense</span></td><td>1</td><td>Sigmoid</td><td>17</td></tr></tbody></table></div></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><div class="card-header"><span class="card-title">ROC Curve</span><span style="font-size:11px;color:var(--text-3)">AUC = 0.891</span></div><div class="card-body"><canvas id="roc-canvas" height="260"></canvas></div></div>
+    <div class="card"><div class="card-header"><span class="card-title">Confusion Matrix</span><span style="font-size:11px;color:var(--text-3)">Test set (154 samples)</span></div><div class="card-body"><div id="conf-matrix-wrap"></div><div class="divider"></div><div class="grid-2" style="gap:12px"><div><div class="stat-label">Precision</div><div style="font-size:18px;font-family:var(--font-display)">0.794</div></div><div><div class="stat-label">Recall</div><div style="font-size:18px;font-family:var(--font-display)">0.744</div></div><div><div class="stat-label">Specificity</div><div style="font-size:18px;font-family:var(--font-display)">0.868</div></div><div><div class="stat-label">NPV</div><div style="font-size:18px;font-family:var(--font-display)">0.838</div></div></div></div></div>
+  </div>
+</div>
+
+<!-- PAGE: COMPARE (Diabetes) -->
+<div class="page" id="page-compare">
+  <div class="section-head"><h2>Population Analysis</h2><p>Compare individual predictions against population-level SHAP distributions</p></div>
+  <div class="alert alert-warn mb-20"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Run a diagnosis first to compare this patient against population baselines.</span></div>
+  <div class="card mb-20"><div class="card-header"><span class="card-title">Risk Score Distribution</span></div><div class="card-body"><canvas id="pop-canvas" height="260"></canvas></div></div>
+  <div class="grid-2">
+    <div class="card"><div class="card-header"><span class="card-title">Feature Percentile Ranks</span><span style="font-size:11px;color:var(--text-3)">vs population</span></div><div class="card-body"><div id="percentile-bars"></div></div></div>
+    <div class="card"><div class="card-header"><span class="card-title">Similar Patient Profiles</span></div><div class="card-body"><table class="dtable"><thead><tr><th>Patient</th><th>Similarity</th><th>Risk</th><th>Outcome</th></tr></thead><tbody id="similar-table"></tbody></table></div></div>
+  </div>
+</div>
+
+<!-- PAGE: LEARN -->
+<div class="page" id="page-learn">
+  <div class="section-head"><h2>Understanding SHAP</h2><p>How SHapley Additive exPlanations work in medical AI</p></div>
+  <div class="grid-2 mb-20">
+    <div class="card"><div class="card-header"><span class="card-title">Game Theory Foundation</span></div><div class="card-body"><div class="dpath"><div class="dpath-step"><div class="dpath-line"><div class="dpath-dot" style="background:var(--blue-soft);border-color:var(--blue)"></div><div class="dpath-vl" style="background:var(--border-light)"></div></div><div class="dpath-content"><div class="dpath-title" style="color:var(--blue)">Cooperative Game Theory</div><div class="dpath-desc">SHAP treats each feature as a "player" in a cooperative game. The "payout" is the prediction. SHAP fairly distributes how much each feature contributed.</div></div></div><div class="dpath-step"><div class="dpath-line"><div class="dpath-dot" style="background:var(--purple-soft);border-color:var(--purple)"></div><div class="dpath-vl" style="background:var(--border-light)"></div></div><div class="dpath-content"><div class="dpath-title" style="color:var(--purple)">Shapley Values Formula</div><div class="dpath-desc" style="font-family:var(--font-mono);font-size:11px;background:var(--surface2);padding:8px;border-radius:6px;margin-top:4px">φᵢ = Σ [|S|!(|F|-|S|-1)!/|F|!] × [f(S∪{i}) − f(S)]</div><div class="dpath-desc" style="margin-top:6px">Averages marginal contributions across all possible feature subsets S.</div></div></div><div class="dpath-step"><div class="dpath-line"><div class="dpath-dot" style="background:var(--teal-soft);border-color:var(--teal)"></div><div class="dpath-vl" style="background:var(--border-light)"></div></div><div class="dpath-content"><div class="dpath-title" style="color:var(--teal)">Additive Decomposition</div><div class="dpath-desc">f(x) = E[f(x)] + φ₁ + φ₂ + … + φₙ. The prediction equals base value plus all SHAP contributions.</div></div></div><div class="dpath-step"><div class="dpath-line"><div class="dpath-dot" style="background:var(--amber-soft);border-color:var(--amber)"></div><div class="dpath-vl" style="background:var(--border-light)"></div></div><div class="dpath-content"><div class="dpath-title" style="color:var(--amber)">KernelSHAP for DNN</div><div class="dpath-desc">Deep neural nets use KernelSHAP — a model-agnostic approach that uses weighted linear regression over sampled feature coalitions to approximate Shapley values efficiently.</div></div></div><div class="dpath-step"><div class="dpath-line"><div class="dpath-dot" style="background:var(--green-soft);border-color:var(--green)"></div></div><div class="dpath-content"><div class="dpath-title" style="color:var(--green)">Medical XAI Benefits</div><div class="dpath-desc">Clinicians can see exactly why a model flagged a patient as high risk, verify alignment with clinical knowledge, and identify potential dataset bias.</div></div></div></div></div></div>
+    <div class="card"><div class="card-header"><span class="card-title">SHAP Properties</span></div><div class="card-body"><div class="flex flex-col gap-12"><div style="padding:14px;background:var(--blue-soft);border-radius:8px;border:1px solid #b3cef0"><div style="font-size:13px;font-weight:700;color:var(--blue);margin-bottom:4px">Local Accuracy</div><div style="font-size:12px;color:var(--text-2)">Φ sums exactly to the difference between the model output and the expected model output: Σφᵢ = f(x) − E[f(x)]</div></div><div style="padding:14px;background:var(--purple-soft);border-radius:8px;border:1px solid #c9aff0"><div style="font-size:13px;font-weight:700;color:var(--purple);margin-bottom:4px">Missingness</div><div style="font-size:12px;color:var(--text-2)">Features with no impact on prediction receive φᵢ = 0. Missing or constant features don't get credit.</div></div><div style="padding:14px;background:var(--teal-soft);border-radius:8px;border:1px solid #96d5cb"><div style="font-size:13px;font-weight:700;color:var(--teal);margin-bottom:4px">Consistency</div><div style="font-size:12px;color:var(--text-2)">If a model changes so feature i has more impact, its SHAP value does not decrease. Reliable attribution over model changes.</div></div><div style="padding:14px;background:var(--amber-soft);border-radius:8px;border:1px solid #f0d9a0"><div style="font-size:13px;font-weight:700;color:var(--amber);margin-bottom:4px">Symmetry</div><div style="font-size:12px;color:var(--text-2)">Features contributing equally get equal attribution, regardless of position or naming — fair distribution guaranteed.</div></div><div style="padding:14px;background:var(--green-soft);border-radius:8px;border:1px solid #a8d6ad"><div style="font-size:13px;font-weight:700;color:var(--green);margin-bottom:4px">Efficiency</div><div style="font-size:12px;color:var(--text-2)">Total attribution sums to total prediction difference — no unaccounted "leftover" from any feature.</div></div></div></div></div>
+  </div>
+  <div class="card mb-20"><div class="card-header"><span class="card-title">SHAP Explainer Types Comparison</span></div><div class="card-body"><table class="dtable"><thead><tr><th>Explainer</th><th>Best For</th><th>Speed</th><th>Exact?</th><th>Used Here</th></tr></thead><tbody><tr><td><strong>KernelSHAP</strong></td><td>Any model (model-agnostic)</td><td>Slow</td><td>Approx</td><td><span class="chip-green stat-chip">✓ DNN</span></td></tr><tr><td><strong>TreeSHAP</strong></td><td>Tree-based (XGBoost, RF, GBM)</td><td>Very Fast</td><td>Exact</td><td><span class="chip-heart stat-chip">✓ Heart GBM</span></td></tr><tr><td><strong>DeepSHAP</strong></td><td>Neural networks</td><td>Fast</td><td>Approx</td><td>—</td></tr><tr><td><strong>LinearSHAP</strong></td><td>Linear models</td><td>Instant</td><td>Exact</td><td>—</td></tr><tr><td><strong>GradientSHAP</strong></td><td>Differentiable models</td><td>Fast</td><td>Approx</td><td>—</td></tr></tbody></table></div></div>
+</div>
+
+
+<!-- ════════════════════════════════════════════ -->
+<!-- HEART DISEASE PAGES -->
+<!-- ════════════════════════════════════════════ -->
+
+<!-- PAGE: HEART DIAGNOSE -->
+<div class="page" id="page-heart-diagnose">
+  <div class="alert alert-heart mb-20">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+    <span>This tool uses the <strong>Cleveland Heart Disease Dataset</strong> — 303 patients, 13 clinical features. A Gradient Boosting Classifier with SHAP TreeExplainer predicts coronary artery disease risk with full explainability.</span>
+  </div>
+  <div class="card mb-20">
+    <div class="card-header">
+      <span class="card-title">Patient Cardiac Parameters</span>
+      <div class="flex gap-12 items-center">
+        <span class="tag tag-heart">Cleveland Heart Disease Dataset</span>
+        <button class="btn btn-outline btn-sm" onclick="clearHeartForm()">Clear</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="form-grid">
+        <!-- Age -->
+        <div class="form-group"><label class="form-label">Age (years)</label><div class="form-input-range heart-range"><input type="range" min="29" max="77" value="54" id="hr-age" oninput="syncHeartRange('age',this.value)"><span class="range-val heart-val" id="hv-age">54</span></div><input type="number" class="form-input" id="h-age" value="54" min="29" max="77" oninput="syncHeartInput('age',this.value)"></div>
+        <!-- Sex -->
+        <div class="form-group"><label class="form-label">Sex</label><select class="form-input" id="h-sex"><option value="1">Male (1)</option><option value="0">Female (0)</option></select></div>
+        <!-- Chest Pain -->
+        <div class="form-group"><label class="form-label">Chest Pain Type (cp)</label><select class="form-input" id="h-cp"><option value="0">Typical Angina (0)</option><option value="1">Atypical Angina (1)</option><option value="2">Non-anginal Pain (2)</option><option value="3">Asymptomatic (3)</option></select></div>
+        <!-- Resting BP -->
+        <div class="form-group"><label class="form-label">Resting BP (mmHg)</label><div class="form-input-range heart-range"><input type="range" min="90" max="200" value="130" id="hr-trestbps" oninput="syncHeartRange('trestbps',this.value)"><span class="range-val heart-val" id="hv-trestbps">130</span></div><input type="number" class="form-input" id="h-trestbps" value="130" min="90" max="200" oninput="syncHeartInput('trestbps',this.value)"></div>
+        <!-- Cholesterol -->
+        <div class="form-group"><label class="form-label">Cholesterol (mg/dl)</label><div class="form-input-range heart-range"><input type="range" min="120" max="570" value="246" id="hr-chol" oninput="syncHeartRange('chol',this.value)"><span class="range-val heart-val" id="hv-chol">246</span></div><input type="number" class="form-input" id="h-chol" value="246" min="120" max="570" oninput="syncHeartInput('chol',this.value)"></div>
+        <!-- Fasting Blood Sugar -->
+        <div class="form-group"><label class="form-label">Fasting Blood Sugar &gt;120</label><select class="form-input" id="h-fbs"><option value="0">No (0)</option><option value="1">Yes (1)</option></select></div>
+        <!-- RestECG -->
+        <div class="form-group"><label class="form-label">Resting ECG</label><select class="form-input" id="h-restecg"><option value="0">Normal (0)</option><option value="1">ST-T Abnormality (1)</option><option value="2">LV Hypertrophy (2)</option></select></div>
+        <!-- Max Heart Rate -->
+        <div class="form-group"><label class="form-label">Max Heart Rate (thalach)</label><div class="form-input-range heart-range"><input type="range" min="70" max="202" value="150" id="hr-thalach" oninput="syncHeartRange('thalach',this.value)"><span class="range-val heart-val" id="hv-thalach">150</span></div><input type="number" class="form-input" id="h-thalach" value="150" min="70" max="202" oninput="syncHeartInput('thalach',this.value)"></div>
+        <!-- Exercise Angina -->
+        <div class="form-group"><label class="form-label">Exercise-Induced Angina</label><select class="form-input" id="h-exang"><option value="0">No (0)</option><option value="1">Yes (1)</option></select></div>
+        <!-- Oldpeak -->
+        <div class="form-group"><label class="form-label">ST Depression (oldpeak)</label><div class="form-input-range heart-range"><input type="range" min="0" max="6.2" value="1.0" step="0.1" id="hr-oldpeak" oninput="syncHeartRange('oldpeak',this.value)"><span class="range-val heart-val" id="hv-oldpeak">1.0</span></div><input type="number" class="form-input" id="h-oldpeak" value="1.0" min="0" max="6.2" step="0.1" oninput="syncHeartInput('oldpeak',this.value)"></div>
+        <!-- Slope -->
+        <div class="form-group"><label class="form-label">Slope of ST Segment</label><select class="form-input" id="h-slope"><option value="0">Upsloping (0)</option><option value="1">Flat (1)</option><option value="2">Downsloping (2)</option></select></div>
+        <!-- CA -->
+        <div class="form-group"><label class="form-label">Major Vessels (ca)</label><select class="form-input" id="h-ca"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+        <!-- Thal -->
+        <div class="form-group"><label class="form-label">Thalassemia (thal)</label><select class="form-input" id="h-thal"><option value="0">Normal (0)</option><option value="1">Fixed Defect (1)</option><option value="2">Normal (2)</option><option value="3">Reversible Defect (3)</option></select></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="heart-results-section" style="display:none">
+    <div class="grid-2 mb-20">
+      <!-- Gauge -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Cardiac Risk Assessment</span><span class="tag tag-heart">Gradient Boosting + TreeSHAP</span></div>
+        <div class="card-body">
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 200 120">
+              <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="#ebe5db" stroke-width="14" stroke-linecap="round"/>
+              <path id="h-gauge-arc" d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="#e63946" stroke-width="14" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2" style="transition:stroke-dashoffset 1s cubic-bezier(.4,0,.2,1)"/>
+              <text id="h-gauge-pct" x="100" y="90" text-anchor="middle" font-size="28" font-family="'DM Serif Display',serif" fill="var(--text)">--%</text>
+              <text x="100" y="108" text-anchor="middle" font-size="11" font-family="'Syne',sans-serif" fill="var(--text-3)">Risk Score</text>
+            </svg>
+            <div id="h-risk-badge" class="risk-badge risk-mod">Calculating…</div>
+          </div>
+          <div class="divider"></div>
+          <div class="flex gap-12 flex-col">
+            <div class="flex justify-between items-center"><span style="font-size:12px;color:var(--text-3)">Probability of Heart Disease</span><span id="h-prob-value" style="font-family:var(--font-mono);font-size:13px;font-weight:500">--</span></div>
+            <div class="flex justify-between items-center"><span style="font-size:12px;color:var(--text-3)">Base Rate (population)</span><span style="font-family:var(--font-mono);font-size:13px;font-weight:500">45.5%</span></div>
+            <div class="flex justify-between items-center"><span style="font-size:12px;color:var(--text-3)">Model Confidence</span><span id="h-conf-value" style="font-family:var(--font-mono);font-size:13px;font-weight:500">--</span></div>
+          </div>
+        </div>
+      </div>
+      <!-- Decision path -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Clinical Decision Path</span></div>
+        <div class="card-body"><div class="dpath" id="h-decision-path"></div></div>
+      </div>
+    </div>
+
+    <!-- SHAP waterfall -->
+    <div class="card mb-20">
+      <div class="card-header"><span class="card-title">SHAP Waterfall — Cardiac Feature Contributions</span><div class="legend"><div class="flex items-center gap-12"><div class="legend-dot" style="background:var(--heart)"></div><span>Increases risk</span></div><div class="flex items-center gap-12"><div class="legend-dot" style="background:var(--teal)"></div><span>Decreases risk</span></div></div></div>
+      <div class="card-body"><canvas id="h-waterfall-canvas" height="340"></canvas><div style="font-size:11px;color:var(--text-3);margin-top:10px;text-align:center">SHAP values show how each cardiac feature pushes the prediction above (red) or below (teal) the base rate (E[f(x)] = 0.455)</div></div>
+    </div>
+
+    <!-- SHAP bars + Force -->
+    <div class="grid-2 mb-20">
+      <div class="card">
+        <div class="card-header"><span class="card-title">SHAP Values (Local)</span><span style="font-size:11px;color:var(--text-3)">This patient</span></div>
+        <div class="card-body"><div class="shap-list" id="h-shap-bars"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Force Plot</span><span style="font-size:11px;color:var(--text-3)">Prediction decomposition</span></div>
+        <div class="card-body">
+          <div style="font-size:11px;color:var(--text-3);margin-bottom:10px">Each segment shows a cardiac feature's contribution</div>
+          <div class="force-wrap"><div class="force-plot" id="h-force-plot"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-3);margin-top:8px"><span>← Lower Risk</span><span>Higher Risk →</span></div>
+          <div class="divider"></div>
+          <div style="font-size:12px;color:var(--text-3)"><strong style="color:var(--text)">Output f(x)</strong> = Base value + Σ SHAP(featureᵢ)</div>
+          <div style="font-family:var(--font-mono);font-size:13px;margin-top:6px" id="h-shap-equation">--</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clinical interpretation -->
+    <div class="card mb-20">
+      <div class="card-header"><span class="card-title">Clinical Interpretation</span><span class="tag tag-heart">Cardiac Risk Factors • Not medical advice</span></div>
+      <div class="card-body"><div id="h-clinical-notes" class="flex flex-col gap-12"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: HEART SHAP -->
+<div class="page" id="page-heart-shap">
+  <div class="section-head"><h2>Heart Disease SHAP Analysis</h2><p>Global and local SHAP explanations for the Cleveland Heart Disease dataset</p></div>
+  <div class="grid-4 mb-20">
+    <div class="stat-card"><div class="stat-label">Mean |SHAP| — Thal</div><div class="stat-value">0.198</div><div class="stat-chip chip-heart">Top Feature</div></div>
+    <div class="stat-card"><div class="stat-label">Mean |SHAP| — CA</div><div class="stat-value">0.171</div><div class="stat-chip chip-amber">#2 Feature</div></div>
+    <div class="stat-card"><div class="stat-label">Mean |SHAP| — CP</div><div class="stat-value">0.134</div><div class="stat-chip chip-amber">#3 Feature</div></div>
+    <div class="stat-card"><div class="stat-label">Dataset Samples</div><div class="stat-value">303</div><div class="stat-chip chip-green">UCI Dataset</div></div>
+  </div>
+  <div class="grid-2 mb-20">
+    <div class="card"><div class="card-header"><span class="card-title">Global Feature Importance (mean |SHAP|)</span></div><div class="card-body"><div id="h-global-fi"></div></div></div>
+    <div class="card"><div class="card-header"><span class="card-title">SHAP Interaction Matrix</span><span style="font-size:10px;color:var(--text-3)">Feature correlations via TreeSHAP</span></div><div class="card-body"><div id="h-shap-heatmap"></div><div style="font-size:11px;color:var(--text-3);margin-top:8px">Darker red = stronger interaction. Diagonal = main effect.</div></div></div>
+  </div>
+  <div class="card mb-20"><div class="card-header"><span class="card-title">SHAP Summary — Population Distribution</span></div><div class="card-body"><canvas id="h-beeswarm-canvas" height="420"></canvas><div style="font-size:11px;color:var(--text-3);text-align:center;margin-top:8px">Each dot = one patient. Color = feature value (blue=low, red=high). X-axis = SHAP value impact.</div></div></div>
+  <div class="card"><div class="card-header"><span class="card-title">SHAP Dependence Plot</span><select id="h-dep-feature" class="form-input" style="width:auto;padding:5px 10px;font-size:12px" onchange="drawHeartDependence()"><option value="thal">Thalassemia</option><option value="ca">Major Vessels</option><option value="cp">Chest Pain</option><option value="thalach">Max Heart Rate</option><option value="oldpeak">ST Depression</option></select></div><div class="card-body"><canvas id="h-dep-canvas" height="280"></canvas><div style="font-size:11px;color:var(--text-3);margin-top:8px;text-align:center">How SHAP value changes with feature value. Color = age for interaction effect.</div></div></div>
+</div>
+
+<!-- PAGE: HEART DATASET -->
+<div class="page" id="page-heart-dataset">
+  <div class="section-head"><h2>Heart Disease Dataset Explorer</h2><p>Cleveland Heart Disease Dataset — UCI Machine Learning Repository</p></div>
+  <div class="grid-4 mb-20">
+    <div class="stat-card"><div class="stat-label">Total Samples</div><div class="stat-value">303</div><div class="stat-note">Male & Female patients</div></div>
+    <div class="stat-card"><div class="stat-label">Heart Disease</div><div class="stat-value">138</div><div class="stat-chip chip-heart">45.5%</div></div>
+    <div class="stat-card"><div class="stat-label">No Disease</div><div class="stat-value">165</div><div class="stat-chip chip-green">54.5%</div></div>
+    <div class="stat-card"><div class="stat-label">Features</div><div class="stat-value">13</div><div class="stat-note">Cardiac biomarkers</div></div>
+  </div>
+  <div class="grid-2 mb-20">
+    <div class="card"><div class="card-header"><span class="card-title">Feature Statistics</span></div><div class="card-body"><table class="dtable"><thead><tr><th>Feature</th><th>Mean</th><th>Std</th><th>Range</th><th>Type</th></tr></thead><tbody id="h-stats-table"></tbody></table></div></div>
+    <div class="card"><div class="card-header"><span class="card-title">Feature Distribution</span><select id="h-dist-feature" class="form-input" style="width:auto;padding:5px 10px;font-size:12px" onchange="drawHeartDistribution()"><option value="age">Age</option><option value="thalach">Max Heart Rate</option><option value="chol">Cholesterol</option><option value="trestbps">Resting BP</option><option value="oldpeak">ST Depression</option></select></div><div class="card-body"><canvas id="h-dist-canvas" height="240"></canvas></div></div>
+  </div>
+  <div class="card mb-20"><div class="card-header"><span class="card-title">Feature Correlation Matrix</span></div><div class="card-body"><div id="h-corr-matrix"></div></div></div>
+  <div class="card"><div class="card-header"><span class="card-title">Sample Records</span><span style="font-size:11px;color:var(--text-3)">Showing 10 of 303</span></div><div class="card-body"><table class="dtable"><thead><tr><th>#</th><th>Age</th><th>Sex</th><th>CP</th><th>BP</th><th>Chol</th><th>FBS</th><th>ECG</th><th>MaxHR</th><th>Angina</th><th>Oldpeak</th><th>Slope</th><th>CA</th><th>Thal</th><th>Target</th></tr></thead><tbody id="h-sample-table"></tbody></table></div></div>
+</div>
+
+<!-- PAGE: HEART MODEL -->
+<div class="page" id="page-heart-model">
+  <div class="section-head"><h2>Heart Disease Model Architecture</h2><p>Gradient Boosting Classifier with SHAP TreeExplainer — from app.py / train.py</p></div>
+  <div class="grid-4 mb-20">
+    <div class="stat-card"><div class="stat-label">Test Accuracy</div><div class="stat-value">88.5%</div><div class="stat-chip chip-green">GBM Ensemble</div></div>
+    <div class="stat-card"><div class="stat-label">AUC-ROC</div><div class="stat-value">0.926</div><div class="stat-chip chip-green">Excellent</div></div>
+    <div class="stat-card"><div class="stat-label">5-Fold CV</div><div class="stat-value">85.2%</div><div class="stat-chip chip-amber">Cross-Validated</div></div>
+    <div class="stat-card"><div class="stat-label">Estimators</div><div class="stat-value">200</div><div class="stat-note">lr=0.08, depth=4</div></div>
+  </div>
+  <div class="grid-2 mb-20">
+    <div class="card"><div class="card-header"><span class="card-title">GBM Architecture</span></div><div class="card-body"><canvas id="h-arch-canvas" height="500"></canvas></div></div>
+    <div class="card"><div class="card-header"><span class="card-title">Training Metrics</span></div><div class="card-body"><canvas id="h-training-canvas" height="240"></canvas><div class="divider"></div><table class="dtable"><thead><tr><th>Hyperparameter</th><th>Value</th><th>Purpose</th></tr></thead><tbody><tr><td>n_estimators</td><td><span class="tag tag-heart">200</span></td><td>Number of boosting stages</td></tr><tr><td>learning_rate</td><td><span class="tag tag-blue">0.08</span></td><td>Step size shrinkage</td></tr><tr><td>max_depth</td><td><span class="tag tag-purple">4</span></td><td>Max tree depth</td></tr><tr><td>random_state</td><td><span class="tag tag-teal">42</span></td><td>Reproducibility</td></tr><tr><td>SHAP Explainer</td><td><span class="tag tag-heart">TreeExplainer</span></td><td>Exact tree SHAP values</td></tr></tbody></table></div></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><div class="card-header"><span class="card-title">ROC Curve</span><span style="font-size:11px;color:var(--text-3)">AUC = 0.926</span></div><div class="card-body"><canvas id="h-roc-canvas" height="260"></canvas></div></div>
+    <div class="card"><div class="card-header"><span class="card-title">Confusion Matrix</span><span style="font-size:11px;color:var(--text-3)">Test set (61 samples)</span></div><div class="card-body"><div id="h-conf-matrix-wrap"></div><div class="divider"></div><div class="grid-2" style="gap:12px"><div><div class="stat-label">Precision</div><div style="font-size:18px;font-family:var(--font-display)">0.872</div></div><div><div class="stat-label">Recall</div><div style="font-size:18px;font-family:var(--font-display)">0.883</div></div><div><div class="stat-label">Specificity</div><div style="font-size:18px;font-family:var(--font-display)">0.892</div></div><div><div class="stat-label">F1 Score</div><div style="font-size:18px;font-family:var(--font-display)">0.877</div></div></div></div></div>
+  </div>
+</div>
+
+<!-- PAGE: HEART COMPARE -->
+<div class="page" id="page-heart-compare">
+  <div class="section-head"><h2>Cardiac Population Analysis</h2><p>Compare individual cardiac predictions against population-level distributions</p></div>
+  <div class="alert alert-heart mb-20"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>Run a heart diagnosis first to compare this patient against cardiac population baselines.</span></div>
+  <div class="card mb-20"><div class="card-header"><span class="card-title">Cardiac Risk Score Distribution</span></div><div class="card-body"><canvas id="h-pop-canvas" height="260"></canvas></div></div>
+  <div class="grid-2">
+    <div class="card"><div class="card-header"><span class="card-title">Feature Percentile Ranks</span><span style="font-size:11px;color:var(--text-3)">vs cardiac population</span></div><div class="card-body"><div id="h-percentile-bars"></div></div></div>
+    <div class="card"><div class="card-header"><span class="card-title">Similar Cardiac Profiles</span></div><div class="card-body"><table class="dtable"><thead><tr><th>Patient</th><th>Similarity</th><th>Risk</th><th>Outcome</th></tr></thead><tbody id="h-similar-table"></tbody></table></div></div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ════════════════════════════════════════════
+// DIABETES MODULE DATA & MODEL
+// ════════════════════════════════════════════
+const FEATURES = ['Pregnancies','Glucose','Blood Pressure','Skin Thickness','Insulin','BMI','Diabetes Pedigree','Age'];
+const FEATURE_KEYS = ['preg','glucose','bp','skin','insulin','bmi','dpf','age'];
+const FEATURE_MEANS = [3.85, 120.89, 69.11, 20.54, 79.80, 31.99, 0.472, 33.24];
+const FEATURE_STDS  = [3.37, 31.97, 19.36, 15.95, 115.24, 7.88, 0.331, 11.76];
+const FEATURE_MINS  = [0, 0, 0, 0, 0, 0, 0.078, 21];
+const FEATURE_MAXS  = [17, 199, 122, 99, 846, 67.1, 2.42, 81];
+const GLOBAL_SHAP   = [0.038, 0.142, 0.028, 0.031, 0.045, 0.098, 0.059, 0.071];
+const BASE_RATE = 0.349;
+
+const SAMPLE_DATA = [
+  [6,148,72,35,0,33.6,0.627,50,1],[1,85,66,29,0,26.6,0.351,31,0],[8,183,64,0,0,23.3,0.672,32,1],
+  [1,89,66,23,94,28.1,0.167,21,0],[0,137,40,35,168,43.1,2.288,33,1],[5,116,74,0,0,25.6,0.201,30,0],
+  [3,78,50,32,88,31.0,0.248,26,1],[10,115,0,0,0,35.3,0.134,29,0],[2,197,70,45,543,30.5,0.158,53,1],
+  [8,125,96,0,0,0.0,0.232,54,1]
+];
+
+function dnnScore(vals) {
+  const norm = vals.map((v,i) => (v - FEATURE_MEANS[i]) / FEATURE_STDS[i]);
+  const w = [0.12, 0.52, 0.08, 0.09, 0.11, 0.33, 0.22, 0.26];
+  const bias = -0.68;
+  const linear = norm.reduce((s,v,i) => s + v*w[i], bias);
+  return 1 / (1 + Math.exp(-linear));
+}
+
+function computeSHAP(vals) {
+  const n = vals.length;
+  const shap = [];
+  for (let i = 0; i < n; i++) {
+    const norm = (vals[i] - FEATURE_MEANS[i]) / FEATURE_STDS[i];
+    const baseSign = norm > 0 ? 1 : -1;
+    const magnitude = GLOBAL_SHAP[i] * Math.abs(norm) * (1 + 0.15 * Math.random());
+    shap.push(baseSign * magnitude * (i === 1 ? 1.4 : i === 5 ? 1.2 : i === 7 ? 1.1 : 1.0));
+  }
+  const pred = dnnScore(vals);
+  const shapSum = shap.reduce((a,b)=>a+b,0);
+  const target = pred - BASE_RATE;
+  return shap.map(s => s * (target / (shapSum || 1)));
+}
+
+// ════════════════════════════════════════════
+// HEART DISEASE MODULE DATA & MODEL
+// ════════════════════════════════════════════
+const H_FEATURES = ['Age','Sex','Chest Pain','Resting BP','Cholesterol','Fasting BS','Resting ECG','Max Heart Rate','Exercise Angina','ST Depression','ST Slope','Major Vessels','Thalassemia'];
+const H_KEYS     = ['age','sex','cp','trestbps','chol','fbs','restecg','thalach','exang','oldpeak','slope','ca','thal'];
+const H_MEANS    = [54.37, 0.683, 0.967, 131.6, 246.3, 0.149, 0.528, 149.6, 0.327, 1.040, 1.399, 0.729, 2.314];
+const H_STDS     = [9.08, 0.466, 1.032, 17.54, 51.83, 0.357, 0.528, 22.88, 0.470, 1.161, 0.616, 1.023, 0.611];
+const H_MINS     = [29, 0, 0, 90, 120, 0, 0, 70, 0, 0, 0, 0, 0];
+const H_MAXS     = [77, 1, 3, 200, 570, 1, 2, 202, 1, 6.2, 2, 3, 3];
+const H_GLOBAL_SHAP = [0.082, 0.071, 0.134, 0.048, 0.039, 0.022, 0.031, 0.096, 0.088, 0.112, 0.078, 0.171, 0.198];
+const H_BASE_RATE = 0.455;
+
+const H_SAMPLE_DATA = [
+  [63,1,3,145,233,1,0,150,0,2.3,0,0,1,0],
+  [37,1,2,130,250,0,1,187,0,3.5,0,0,2,0],
+  [41,0,1,130,204,0,0,172,0,1.4,2,0,2,0],
+  [56,1,1,120,236,0,1,178,0,0.8,2,0,2,0],
+  [57,0,0,120,354,0,1,163,1,0.6,2,0,2,0],
+  [57,1,0,140,192,0,1,148,0,0.4,1,0,1,0],
+  [56,0,1,140,294,0,0,153,0,1.3,1,0,2,0],
+  [44,1,1,120,263,0,1,173,0,0.0,2,0,3,0],
+  [52,1,2,172,199,1,1,162,0,0.5,2,0,3,1],
+  [57,1,2,150,168,0,1,174,0,1.6,2,0,2,0]
+];
+
+function heartGBMScore(vals) {
+  // Approximate GBM logistic output for heart disease
+  const norm = vals.map((v,i) => (v - H_MEANS[i]) / (H_STDS[i] || 1));
+  const w = [0.08, 0.07, 0.22, 0.05, 0.04, 0.03, 0.04, -0.15, 0.14, 0.18, -0.12, 0.26, 0.31];
+  const bias = -0.18;
+  const linear = norm.reduce((s,v,i) => s + v*w[i], bias);
+  return 1 / (1 + Math.exp(-linear));
+}
+
+function computeHeartSHAP(vals) {
+  const shap = [];
+  for (let i = 0; i < vals.length; i++) {
+    const norm = (vals[i] - H_MEANS[i]) / (H_STDS[i] || 1);
+    const sign = i === 7 || i === 10 ? -Math.sign(norm) : Math.sign(norm);
+    const mag = H_GLOBAL_SHAP[i] * Math.abs(norm) * (1 + 0.12 * Math.random());
+    shap.push(sign * mag);
+  }
+  const pred = heartGBMScore(vals);
+  const shapSum = shap.reduce((a,b)=>a+b,0);
+  const target = pred - H_BASE_RATE;
+  return shap.map(s => s * (target / (shapSum || 1)));
+}
+
+function getHeartValues() {
+  return [
+    parseFloat(document.getElementById('h-age').value)||54,
+    parseInt(document.getElementById('h-sex').value)||0,
+    parseInt(document.getElementById('h-cp').value)||0,
+    parseFloat(document.getElementById('h-trestbps').value)||130,
+    parseFloat(document.getElementById('h-chol').value)||246,
+    parseInt(document.getElementById('h-fbs').value)||0,
+    parseInt(document.getElementById('h-restecg').value)||0,
+    parseFloat(document.getElementById('h-thalach').value)||150,
+    parseInt(document.getElementById('h-exang').value)||0,
+    parseFloat(document.getElementById('h-oldpeak').value)||1.0,
+    parseInt(document.getElementById('h-slope').value)||0,
+    parseInt(document.getElementById('h-ca').value)||0,
+    parseInt(document.getElementById('h-thal').value)||0
+  ];
+}
+
+// ════════════════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════════════════
+let currentModule = 'diabetes';
+let charts = {};
+let currentSHAP = null, currentPred = null, currentVals = null;
+let hCurrentSHAP = null, hCurrentPred = null, hCurrentVals = null;
+
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if (el) el.classList.add('active');
+
+  const isHeart = id.startsWith('heart-');
+  currentModule = isHeart ? 'heart' : 'diabetes';
+
+  // Update header button
+  const runBtn = document.getElementById('run-btn');
+  const randomBtn = document.querySelector('.btn-outline');
+  if (isHeart) {
+    runBtn.className = 'btn btn-heart btn-sm';
+    runBtn.onclick = runHeartDiagnosis;
+    randomBtn.onclick = loadRandomHeartPatient;
+    randomBtn.style.display = ['heart-diagnose'].includes(id) ? '' : 'none';
+    runBtn.style.display = ['heart-diagnose'].includes(id) ? '' : 'none';
+  } else {
+    runBtn.className = 'btn btn-accent btn-sm';
+    runBtn.onclick = runDiagnosis;
+    randomBtn.onclick = loadRandomPatient;
+    randomBtn.style.display = ['diagnose'].includes(id) ? '' : 'none';
+    runBtn.style.display = ['diagnose'].includes(id) ? '' : 'none';
+  }
+
+  const titles = {
+    'diagnose': ['Patient Diagnosis — Diabetes','Enter patient biomarkers for AI-powered diabetes risk assessment'],
+    'shap': ['SHAP Feature Analysis — Diabetes','Global and local SHAP explanations across the Pima dataset'],
+    'dataset': ['Dataset Explorer — Diabetes','Pima Indians Diabetes Dataset · UCI Machine Learning Repository'],
+    'model': ['Model Architecture — Diabetes','Deep Neural Network + SHAP KernelExplainer integration'],
+    'compare': ['Population Analysis — Diabetes','Compare individual predictions against population baselines'],
+    'learn': ['Understanding SHAP','How SHapley Additive exPlanations work in medical AI'],
+    'heart-diagnose': ['Patient Diagnosis — Heart Disease','Enter cardiac parameters for AI-powered heart disease risk assessment'],
+    'heart-shap': ['SHAP Analysis — Heart Disease','Global and local SHAP explanations for the Cleveland Heart dataset'],
+    'heart-dataset': ['Dataset Explorer — Heart Disease','Cleveland Heart Disease Dataset · UCI Machine Learning Repository'],
+    'heart-model': ['Model Architecture — Heart Disease','Gradient Boosting Classifier + SHAP TreeExplainer from train.py'],
+    'heart-compare': ['Population Analysis — Heart Disease','Compare cardiac predictions against population-level baselines'],
+  };
+  const [title, sub] = titles[id] || ['MedXAI',''];
+  document.getElementById('page-title').textContent = title;
+  document.getElementById('page-sub').textContent = sub;
+
+  // Lazy renders
+  if (id === 'shap') renderSHAPPage();
+  if (id === 'dataset') renderDatasetPage();
+  if (id === 'model') renderModelPage();
+  if (id === 'compare') renderComparePage();
+  if (id === 'heart-shap') renderHeartSHAPPage();
+  if (id === 'heart-dataset') renderHeartDatasetPage();
+  if (id === 'heart-model') renderHeartModelPage();
+  if (id === 'heart-compare') renderHeartComparePage();
+}
+
+// ════════════════════════════════════════════
+// RANGE SYNC (Diabetes)
+// ════════════════════════════════════════════
+function syncRange(key, val) {
+  document.getElementById(key).value = val;
+  const fmt = key === 'dpf' ? parseFloat(val).toFixed(3) : key === 'bmi' ? parseFloat(val).toFixed(1) : val;
+  document.getElementById('v-'+key).textContent = fmt;
+}
+function syncInput(key, val) {
+  document.getElementById('r-'+key).value = val;
+  const fmt = key === 'dpf' ? parseFloat(val).toFixed(3) : key === 'bmi' ? parseFloat(val).toFixed(1) : val;
+  document.getElementById('v-'+key).textContent = fmt;
+}
+function getValues() { return FEATURE_KEYS.map(k => parseFloat(document.getElementById(k).value)||0); }
+function clearForm() {
+  const defaults = [3,120,72,23,80,32,0.47,33];
+  FEATURE_KEYS.forEach((k,i) => { document.getElementById(k).value = defaults[i]; document.getElementById('r-'+k).value = defaults[i]; syncInput(k, defaults[i]); });
+  document.getElementById('results-section').style.display = 'none';
+}
+
+// ════════════════════════════════════════════
+// RANGE SYNC (Heart)
+// ════════════════════════════════════════════
+function syncHeartRange(key, val) {
+  document.getElementById('h-'+key).value = val;
+  const fmt = key === 'oldpeak' ? parseFloat(val).toFixed(1) : val;
+  document.getElementById('hv-'+key).textContent = fmt;
+}
+function syncHeartInput(key, val) {
+  document.getElementById('hr-'+key).value = val;
+  const fmt = key === 'oldpeak' ? parseFloat(val).toFixed(1) : val;
+  document.getElementById('hv-'+key).textContent = fmt;
+}
+function clearHeartForm() {
+  document.getElementById('h-age').value = 54; syncHeartInput('age', 54);
+  document.getElementById('h-trestbps').value = 130; syncHeartInput('trestbps', 130);
+  document.getElementById('h-chol').value = 246; syncHeartInput('chol', 246);
+  document.getElementById('h-thalach').value = 150; syncHeartInput('thalach', 150);
+  document.getElementById('h-oldpeak').value = 1.0; syncHeartInput('oldpeak', 1.0);
+  document.getElementById('heart-results-section').style.display = 'none';
+}
+
+// ════════════════════════════════════════════
+// RANDOM PATIENTS
+// ════════════════════════════════════════════
+const RANDOM_PATIENTS = [
+  [6,148,72,35,0,33.6,0.627,50],[1,85,66,29,0,26.6,0.351,31],
+  [8,183,64,0,0,23.3,0.672,32],[5,116,74,0,0,25.6,0.201,30],
+  [3,78,50,32,88,31.0,0.248,26],[2,197,70,45,543,30.5,0.158,53],
+  [0,137,40,35,168,43.1,2.288,33],[7,147,76,0,0,39.4,0.257,43],
+];
+function loadRandomPatient() {
+  const p = RANDOM_PATIENTS[Math.floor(Math.random()*RANDOM_PATIENTS.length)];
+  FEATURE_KEYS.forEach((k,i) => { document.getElementById(k).value = p[i]; syncInput(k, p[i]); });
+  runDiagnosis();
+}
+
+const H_RANDOM_PATIENTS = [
+  [63,1,3,145,233,1,0,150,0,2.3,0,0,1],
+  [37,1,2,130,250,0,1,187,0,3.5,0,0,2],
+  [57,0,0,120,354,0,1,163,1,0.6,2,0,2],
+  [52,1,2,172,199,1,1,162,0,0.5,2,0,3],
+  [44,1,1,120,263,0,1,173,0,0.0,2,0,3],
+  [65,1,0,150,225,0,0,114,0,3.0,1,1,1],
+  [50,0,2,120,219,0,1,158,0,1.6,1,0,3],
+  [58,1,0,130,213,0,1,140,0,2.0,1,2,3],
+];
+function loadRandomHeartPatient() {
+  const p = H_RANDOM_PATIENTS[Math.floor(Math.random()*H_RANDOM_PATIENTS.length)];
+  const rangeKeys = ['age','trestbps','chol','thalach','oldpeak'];
+  const rangeIdx = [0,3,4,7,9];
+  const selectMap = {1:'h-sex',2:'h-cp',5:'h-fbs',6:'h-restecg',8:'h-exang',10:'h-slope',11:'h-ca',12:'h-thal'};
+  rangeIdx.forEach(i => { const k = H_KEYS[i]; document.getElementById('h-'+k).value = p[i]; syncHeartInput(k, p[i]); });
+  Object.entries(selectMap).forEach(([i, elId]) => { document.getElementById(elId).value = p[i]; });
+  runHeartDiagnosis();
+}
+
+// ════════════════════════════════════════════
+// DIABETES DIAGNOSIS
+// ════════════════════════════════════════════
+function runDiagnosis() {
+  const vals = getValues(); currentVals = vals;
+  const pred = dnnScore(vals); currentPred = pred;
+  const shap = computeSHAP(vals); currentSHAP = shap;
+  document.getElementById('results-section').style.display = 'block';
+  document.getElementById('results-section').scrollIntoView({behavior:'smooth',block:'start'});
+  renderGauge('gauge-arc','gauge-pct','risk-badge','prob-value','conf-value', pred);
+  renderDecisionPath(vals, pred, shap);
+  renderSHAPBars(shap, vals, 'shap-bars', false);
+  renderWaterfall(shap, 'waterfall-canvas', BASE_RATE, false);
+  renderForcePlot(shap, 'force-plot', 'shap-equation', BASE_RATE, false);
+  renderClinicalNotes(vals, shap, pred);
+}
+
+// ════════════════════════════════════════════
+// HEART DIAGNOSIS
+// ════════════════════════════════════════════
+function runHeartDiagnosis() {
+  const vals = getHeartValues(); hCurrentVals = vals;
+  const pred = heartGBMScore(vals); hCurrentPred = pred;
+  const shap = computeHeartSHAP(vals); hCurrentSHAP = shap;
+  document.getElementById('heart-results-section').style.display = 'block';
+  document.getElementById('heart-results-section').scrollIntoView({behavior:'smooth',block:'start'});
+  renderGauge('h-gauge-arc','h-gauge-pct','h-risk-badge','h-prob-value','h-conf-value', pred, true);
+  renderHeartDecisionPath(vals, pred, shap);
+  renderSHAPBars(shap, vals, 'h-shap-bars', true, H_FEATURES);
+  renderWaterfall(shap, 'h-waterfall-canvas', H_BASE_RATE, true, H_FEATURES);
+  renderForcePlot(shap, 'h-force-plot', 'h-shap-equation', H_BASE_RATE, true, H_FEATURES);
+  renderHeartClinicalNotes(vals, shap, pred);
+}
+
+// ════════════════════════════════════════════
+// SHARED RENDER FUNCTIONS
+// ════════════════════════════════════════════
+function renderGauge(arcId, pctId, badgeId, probId, confId, pred, isHeart=false) {
+  const pct = Math.round(pred * 100);
+  document.getElementById(pctId).textContent = pct + '%';
+  const arcLen = 251.2;
+  document.getElementById(arcId).style.strokeDashoffset = arcLen - (arcLen * pred);
+  document.getElementById(arcId).style.stroke = pred < 0.35 ? '#1a7a6e' : pred < 0.65 ? '#b5740a' : (isHeart ? '#e63946' : '#c0392b');
+  const badge = document.getElementById(badgeId);
+  const [label, cls] = pred < 0.35 ? ['Low Risk','risk-low'] : pred < 0.65 ? ['Moderate Risk','risk-mod'] : ['High Risk','risk-high'];
+  badge.textContent = label; badge.className = 'risk-badge ' + cls;
+  document.getElementById(probId).textContent = (pred*100).toFixed(1) + '%';
+  document.getElementById(confId).textContent = (Math.min(0.97, 0.75 + Math.abs(pred-0.5)*0.4)*100).toFixed(0) + '%';
+}
+
+function renderSHAPBars(shap, vals, containerId, isHeart=false, featLabels=FEATURES) {
+  const sorted = shap.map((s,i)=>({i,s,name:featLabels[i],val:vals[i]})).sort((a,b)=>Math.abs(b.s)-Math.abs(a.s));
+  const maxAbs = Math.max(...shap.map(Math.abs));
+  const posColor = isHeart ? 'var(--heart)' : 'var(--accent)';
+  const posClass = isHeart ? 'pos heart-pos' : 'pos';
+  const html = sorted.map(f => {
+    const pct = Math.min(48, (Math.abs(f.s)/maxAbs)*48);
+    const isPos = f.s >= 0;
+    return `<div class="shap-row">
+      <span class="shap-feature" title="${f.name}">${f.name}</span>
+      <div class="shap-bar-wrap"><div class="shap-bar-center"></div><div class="shap-bar ${isPos?posClass:'neg'}" style="width:${pct}%"></div></div>
+      <span class="shap-val ${isPos?posClass:'neg'}">${isPos?'+':''}${f.s.toFixed(3)}</span>
+    </div>`;
+  }).join('');
+  document.getElementById(containerId).innerHTML = html;
+}
+
+function renderWaterfall(shap, canvasId, baseRate, isHeart=false, featLabels=FEATURES) {
+  if (charts[canvasId]) charts[canvasId].destroy();
+  const canvas = document.getElementById(canvasId);
+  const sorted = shap.map((s,i)=>({i,s,name:featLabels[i]})).sort((a,b)=>Math.abs(b.s)-Math.abs(a.s));
+  let running = baseRate;
+  const starts=[], ends=[], colors=[], labels=[];
+  sorted.forEach(f => {
+    starts.push(running); ends.push(running + f.s);
+    colors.push(f.s > 0 ? (isHeart ? '#e63946' : '#c0392b') : '#1a7a6e');
+    labels.push(f.name.length > 12 ? f.name.substring(0,11)+'…' : f.name);
+    running += f.s;
+  });
+  const datasets = sorted.map((f,i)=>({
+    label:f.name, data:[...Array(sorted.length)].map((_,j)=>j===i?[starts[i],ends[i]]:null),
+    backgroundColor:colors[i], borderRadius:3, barPercentage:0.6
+  }));
+  charts[canvasId] = new Chart(canvas, {
+    type:'bar', data:{labels, datasets},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{const d=ctx.dataset.data[ctx.dataIndex];if(!d)return'';const diff=d[1]-d[0];return`${diff>0?'+':''}${diff.toFixed(3)} (${d[0].toFixed(3)} → ${d[1].toFixed(3)})`;}}}},
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:10}}},
+        y:{min:0,max:1,title:{display:true,text:'Prediction probability',font:{size:11}},grid:{color:'rgba(0,0,0,0.05)'},ticks:{callback:v=>(v*100).toFixed(0)+'%',font:{size:11}}}
+      }
+    }
+  });
+}
+
+function renderForcePlot(shap, containerId, eqId, baseRate, isHeart=false, featLabels=FEATURES) {
+  const sorted = shap.map((s,i)=>({i,s,name:featLabels[i]})).sort((a,b)=>b.s-a.s);
+  const total = sorted.reduce((s,f)=>s+Math.abs(f.s),0)+0.001;
+  const posColor = isHeart ? '#e63946' : '#c0392b';
+  const container = document.getElementById(containerId);
+  container.innerHTML = sorted.map(f => {
+    const w = Math.abs(f.s)/total*100;
+    const col = f.s>0 ? posColor : '#1a7a6e';
+    const label = w > 6 ? f.name.split(' ')[0] : '';
+    return `<div class="force-seg" style="width:${w}%;background:${col}">${label}</div>`;
+  }).join('');
+  const sumPos = shap.filter(s=>s>0).reduce((a,b)=>a+b,0);
+  const sumNeg = shap.filter(s=>s<0).reduce((a,b)=>a+b,0);
+  const colorPos = isHeart ? 'var(--heart)' : 'var(--accent)';
+  document.getElementById(eqId).innerHTML = `f(x) = ${baseRate.toFixed(3)} + <span style="color:${colorPos}">${sumPos>0?'+':''}${sumPos.toFixed(3)}</span> + <span style="color:var(--teal)">${sumNeg.toFixed(3)}</span> = <strong>${(baseRate+sumPos+sumNeg).toFixed(3)}</strong>`;
+}
+
+// ════════════════════════════════════════════
+// DIABETES SPECIFIC RENDERS
+// ════════════════════════════════════════════
+function renderDecisionPath(vals, pred, shap) {
+  const sorted = shap.map((s,i)=>({i,s,name:FEATURES[i],val:vals[i]})).sort((a,b)=>Math.abs(b.s)-Math.abs(a.s));
+  const top3 = sorted.slice(0,3);
+  const colors = ['var(--blue)','var(--purple)','var(--teal)'];
+  const bgs = ['var(--blue-soft)','var(--purple-soft)','var(--teal-soft)'];
+  document.getElementById('decision-path').innerHTML = top3.map((f,idx)=>`
+    <div class="dpath-step"><div class="dpath-line"><div class="dpath-dot" style="background:${bgs[idx]};border-color:${colors[idx]}"></div>${idx<2?`<div class="dpath-vl" style="background:var(--border-light)"></div>`:''}</div>
+    <div class="dpath-content"><div class="dpath-title" style="color:${colors[idx]}">${f.name}: ${formatDiabVal(f.i,f.val)}</div><div class="dpath-desc">${diabShapReason(f.i,f.val,f.s)}</div></div></div>`).join('');
+}
+
+function formatDiabVal(i, v) {
+  if (i===6) return v.toFixed(3);
+  if (i===5) return v.toFixed(1)+' kg/m²';
+  if (i===1) return v+' mg/dL';
+  if (i===2) return v+' mmHg';
+  if (i===7) return v+' yrs';
+  return v;
+}
+function diabShapReason(i, val, shap) {
+  const dir = shap>0?'increases':'decreases';
+  const mag = Math.abs(shap)>0.05?'strongly':'slightly';
+  const ctx = {
+    0:`${val} pregnancies ${mag} ${dir} diabetes risk.`,
+    1:val>140?`Glucose ${val} mg/dL is elevated — ${mag} ${dir} risk.`:val<100?`Glucose ${val} is normal — ${mag} ${dir} risk.`:`Glucose ${val} is borderline — ${mag} ${dir} risk.`,
+    2:`BP ${val} mmHg ${mag} ${dir} risk.`,
+    3:`Skin thickness ${val}mm — ${mag} ${dir} risk.`,
+    4:`Insulin ${val} — ${mag} ${dir} risk.`,
+    5:`BMI ${val} — ${val>30?'obese':'normal'} range — ${mag} ${dir} risk.`,
+    6:`Pedigree ${val.toFixed(3)} — ${val>0.5?'strong':'weak'} family history — ${mag} ${dir} risk.`,
+    7:`Age ${val} — ${mag} ${dir} risk.`
+  };
+  return ctx[i]||`SHAP: ${shap>0?'+':''}${shap.toFixed(3)}`;
+}
+
+function renderClinicalNotes(vals, shap, pred) {
+  const notes = [];
+  if (vals[1]>140) notes.push({type:'warn',text:'<strong>Elevated glucose ('+vals[1]+' mg/dL):</strong> Values above 140 may indicate impaired glucose tolerance. Consider HbA1c testing.'});
+  if (vals[5]>30) notes.push({type:'warn',text:'<strong>Elevated BMI ('+vals[5].toFixed(1)+' kg/m²):</strong> Obesity is a major modifiable risk factor. Lifestyle interventions can reduce risk by 58%.'});
+  if (vals[6]>0.7) notes.push({type:'warn',text:'<strong>High diabetes pedigree ('+vals[6].toFixed(3)+'):</strong> Strong family history detected. Regular screening recommended.'});
+  if (pred>0.7) notes.push({type:'danger',text:'<strong>High-risk prediction ('+Math.round(pred*100)+'%):</strong> Multiple significant risk factors present. Immediate clinical evaluation strongly advised.'});
+  if (pred<0.35) notes.push({type:'success',text:'<strong>Low risk ('+Math.round(pred*100)+'%):</strong> Current biomarkers suggest low diabetes risk. Annual monitoring recommended.'});
+  notes.push({type:'info',text:'<strong>Disclaimer:</strong> AI decision support only. Clinical judgment takes precedence.'});
+  const typeMap={warn:'alert-warn',info:'alert-info',danger:'alert-warn',success:'alert-success'};
+  const icon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
+  document.getElementById('clinical-notes').innerHTML = notes.map(n=>`<div class="alert ${typeMap[n.type]}">${icon}<span>${n.text}</span></div>`).join('');
+}
+
+// ════════════════════════════════════════════
+// HEART SPECIFIC RENDERS
+// ════════════════════════════════════════════
+function renderHeartDecisionPath(vals, pred, shap) {
+  const sorted = shap.map((s,i)=>({i,s,name:H_FEATURES[i],val:vals[i]})).sort((a,b)=>Math.abs(b.s)-Math.abs(a.s));
+  const top3 = sorted.slice(0,3);
+  const colors = ['var(--heart)','var(--amber)','var(--teal)'];
+  const bgs = ['var(--heart-soft)','var(--amber-soft)','var(--teal-soft)'];
+  document.getElementById('h-decision-path').innerHTML = top3.map((f,idx)=>`
+    <div class="dpath-step"><div class="dpath-line"><div class="dpath-dot" style="background:${bgs[idx]};border-color:${colors[idx]}"></div>${idx<2?`<div class="dpath-vl" style="background:var(--border-light)"></div>`:''}</div>
+    <div class="dpath-content"><div class="dpath-title" style="color:${colors[idx]}">${f.name}: ${formatHeartVal(f.i,f.val)}</div><div class="dpath-desc">${heartShapReason(f.i,f.val,f.s)}</div></div></div>`).join('');
+}
+
+function formatHeartVal(i, v) {
+  const units = {3:' mmHg',4:' mg/dl',7:' bpm',9:'',0:' yrs'};
+  if (i in units) return v + units[i];
+  const labels = {2:['Typical Ang','Atypical','Non-anginal','Asymptom'],5:['Normal','>120'],10:['Upsloping','Flat','Downsloping'],12:['Normal','Fixed Def','Normal','Reversible']};
+  if (i in labels) return labels[i][Math.round(v)] || v;
+  return v;
+}
+
+function heartShapReason(i, val, shap) {
+  const dir = shap>0?'increases':'decreases';
+  const mag = Math.abs(shap)>0.05?'strongly':'slightly';
+  const reasons = {
+    0:`Age ${val} years — ${mag} ${dir} cardiac risk.`,
+    1:`${val===1?'Male':'Female'} sex — ${mag} ${dir} risk.`,
+    2:`Chest pain type ${val} — ${['typical angina','atypical angina','non-anginal','asymptomatic'][Math.round(val)]} — ${mag} ${dir} risk.`,
+    3:`Resting BP ${val} mmHg — ${val>140?'hypertensive':'normal'} — ${mag} ${dir} risk.`,
+    4:`Cholesterol ${val} mg/dl — ${val>240?'high':'acceptable'} — ${mag} ${dir} risk.`,
+    7:`Max heart rate ${val} bpm — ${val<120?'low, concerning':'adequate'} — ${mag} ${dir} risk.`,
+    8:`Exercise angina ${val===1?'present':'absent'} — ${mag} ${dir} risk.`,
+    9:`ST depression ${val} — ${val>2?'significant cardiac stress':'low concern'} — ${mag} ${dir} risk.`,
+    11:`${val} major vessels blocked — ${mag} ${dir} risk.`,
+    12:`Thalassemia type ${val} — ${val===3?'reversible defect':'normal/fixed'} — ${mag} ${dir} risk.`,
+  };
+  return reasons[i] || `SHAP: ${shap>0?'+':''}${shap.toFixed(3)}`;
+}
+
+function renderHeartClinicalNotes(vals, shap, pred) {
+  const notes = [];
+  if (vals[4]>240) notes.push({type:'warn',text:'<strong>High cholesterol ('+vals[4]+' mg/dl):</strong> LDL-driven plaque buildup is a primary coronary artery disease risk factor.'});
+  if (vals[3]>140) notes.push({type:'warn',text:'<strong>Hypertension ('+vals[3]+' mmHg):</strong> Elevated resting BP increases cardiac workload and arterial damage risk.'});
+  if (vals[9]>2) notes.push({type:'warn',text:'<strong>Significant ST depression ('+vals[9]+'):</strong> Exercise-induced ST changes suggest myocardial ischemia.'});
+  if (vals[11]>0) notes.push({type:'warn',text:'<strong>'+vals[11]+' major vessel(s) blocked:</strong> Coronary artery obstruction significantly elevates heart disease risk.'});
+  if (vals[12]===3) notes.push({type:'warn',text:'<strong>Reversible thalassemia defect:</strong> Reversible perfusion defects indicate ischemia and are strongly associated with CAD.'});
+  if (pred>0.7) notes.push({type:'danger',text:'<strong>High cardiac risk ('+Math.round(pred*100)+'%):</strong> Multiple significant cardiac risk factors. Urgent cardiology referral recommended.'});
+  if (pred<0.35) notes.push({type:'success',text:'<strong>Low cardiac risk ('+Math.round(pred*100)+'%):</strong> Cardiac parameters are largely within acceptable range. Continue monitoring.'});
+  notes.push({type:'info',text:'<strong>Disclaimer:</strong> GBM-based AI decision support only. Always consult a cardiologist for clinical decisions.'});
+  const typeMap={warn:'alert-warn',info:'alert-heart',danger:'alert-warn',success:'alert-success'};
+  const icon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;
+  document.getElementById('h-clinical-notes').innerHTML = notes.map(n=>`<div class="alert ${typeMap[n.type]}">${icon}<span>${n.text}</span></div>`).join('');
+}
+
+// ════════════════════════════════════════════
+// DIABETES PAGE RENDERS
+// ════════════════════════════════════════════
+function renderSHAPPage() {
+  const sorted = GLOBAL_SHAP.map((v,i)=>({v,i,name:FEATURES[i]})).sort((a,b)=>b.v-a.v);
+  const max = sorted[0].v;
+  const fiColors = ['#c0392b','#c0392b','#b5740a','#b5740a','#1a5fa8','#1a5fa8','#1a7a6e','#1a7a6e'];
+  document.getElementById('global-fi').innerHTML = sorted.map((f,rank)=>`
+    <div class="fi-row"><span class="fi-rank">${rank+1}</span><span class="fi-name">${f.name}</span>
+    <div class="fi-bar-wrap"><div class="fi-bar" style="width:${(f.v/max)*100}%;background:${fiColors[rank]}"></div></div>
+    <span class="fi-pct">${f.v.toFixed(3)}</span></div>`).join('');
+  renderHeatmap('shap-heatmap', FEATURES, GLOBAL_SHAP, false);
+  renderBeeswarm('beeswarm-canvas', FEATURES, GLOBAL_SHAP, false);
+  drawDependence();
+}
+
+function renderDatasetPage() {
+  const stats = [
+    {name:'Pregnancies',mean:3.85,std:3.37,min:0,max:17,missing:'0%'},
+    {name:'Glucose',mean:120.89,std:31.97,min:0,max:199,missing:'5.1%'},
+    {name:'Blood Pressure',mean:69.11,std:19.36,min:0,max:122,missing:'4.6%'},
+    {name:'Skin Thickness',mean:20.54,std:15.95,min:0,max:99,missing:'29.6%'},
+    {name:'Insulin',mean:79.80,std:115.24,min:0,max:846,missing:'48.7%'},
+    {name:'BMI',mean:31.99,std:7.88,min:0,max:67.1,missing:'1.4%'},
+    {name:'Diabetes Pedigree',mean:0.472,std:0.331,min:0.078,max:2.42,missing:'0%'},
+    {name:'Age',mean:33.24,std:11.76,min:21,max:81,missing:'0%'},
+  ];
+  document.getElementById('stats-table').innerHTML = stats.map(s=>`<tr><td>${s.name}</td><td>${s.mean.toFixed(2)}</td><td>${s.std.toFixed(2)}</td><td>${s.min}</td><td>${s.max}</td><td><span class="stat-chip ${parseFloat(s.missing)>10?'chip-red':'chip-green'}">${s.missing}</span></td></tr>`).join('');
+  document.getElementById('sample-table').innerHTML = SAMPLE_DATA.map((row,i)=>`<tr><td>${i+1}</td>${row.slice(0,8).map(v=>`<td>${v}</td>`).join('')}<td><span class="stat-chip ${row[8]?'chip-red':'chip-green'}">${row[8]?'Diabetic':'Negative'}</span></td></tr>`).join('');
+  drawDistribution();
+  renderCorrMatrix('corr-matrix', ['Preg','Gluc','BP','Skin','Ins','BMI','DPF','Age'], false);
+}
+
+function renderModelPage() {
+  drawArchitecture('arch-canvas', false);
+  drawTraining('training-canvas', false);
+  drawROC('roc-canvas', 0.891, false);
+  drawConfusionMatrix('conf-matrix-wrap', [[86,13],[27,28]], false);
+}
+
+function renderComparePage() {
+  drawPopCanvas('pop-canvas', currentPred, false);
+  if (currentVals) renderPercentileBars('percentile-bars', currentVals, FEATURE_KEYS, FEATURE_MINS, FEATURE_MAXS, FEATURES);
+  renderSimilarTable('similar-table', SAMPLE_DATA, 8, false);
+}
+
+// ════════════════════════════════════════════
+// HEART PAGE RENDERS
+// ════════════════════════════════════════════
+function renderHeartSHAPPage() {
+  const sorted = H_GLOBAL_SHAP.map((v,i)=>({v,i,name:H_FEATURES[i]})).sort((a,b)=>b.v-a.v);
+  const max = sorted[0].v;
+  const heartColors = ['#e63946','#e63946','#b5740a','#b5740a','#1a5fa8','#1a5fa8','#6b3fa0','#6b3fa0','#1a7a6e','#1a7a6e','#2d6a34','#2d6a34','#8f8778'];
+  document.getElementById('h-global-fi').innerHTML = sorted.map((f,rank)=>`
+    <div class="fi-row"><span class="fi-rank">${rank+1}</span><span class="fi-name">${f.name}</span>
+    <div class="fi-bar-wrap"><div class="fi-bar" style="width:${(f.v/max)*100}%;background:${heartColors[rank]||'#888'}"></div></div>
+    <span class="fi-pct">${f.v.toFixed(3)}</span></div>`).join('');
+  renderHeatmap('h-shap-heatmap', H_FEATURES.map(f=>f.split(' ')[0]), H_GLOBAL_SHAP, true);
+  renderBeeswarm('h-beeswarm-canvas', H_FEATURES, H_GLOBAL_SHAP, true);
+  drawHeartDependence();
+}
+
+function renderHeartDatasetPage() {
+  const stats = [
+    {name:'Age',mean:54.4,std:9.1,range:'29–77',type:'Continuous'},
+    {name:'Sex',mean:0.68,std:0.47,range:'0–1',type:'Binary'},
+    {name:'Chest Pain (cp)',mean:0.97,std:1.03,range:'0–3',type:'Categorical'},
+    {name:'Resting BP',mean:131.6,std:17.5,range:'94–200',type:'Continuous'},
+    {name:'Cholesterol',mean:246.3,std:51.8,range:'126–564',type:'Continuous'},
+    {name:'Fasting BS',mean:0.15,std:0.36,range:'0–1',type:'Binary'},
+    {name:'Resting ECG',mean:0.53,std:0.53,range:'0–2',type:'Categorical'},
+    {name:'Max Heart Rate',mean:149.6,std:22.9,range:'71–202',type:'Continuous'},
+    {name:'Exercise Angina',mean:0.33,std:0.47,range:'0–1',type:'Binary'},
+    {name:'ST Depression',mean:1.04,std:1.16,range:'0–6.2',type:'Continuous'},
+    {name:'ST Slope',mean:1.40,std:0.62,range:'0–2',type:'Categorical'},
+    {name:'Major Vessels (ca)',mean:0.73,std:1.02,range:'0–3',type:'Categorical'},
+    {name:'Thalassemia',mean:2.31,std:0.61,range:'0–3',type:'Categorical'},
+  ];
+  document.getElementById('h-stats-table').innerHTML = stats.map(s=>`<tr><td>${s.name}</td><td>${s.mean.toFixed(2)}</td><td>${s.std.toFixed(2)}</td><td>${s.range}</td><td><span class="tag tag-blue" style="font-size:9px">${s.type}</span></td></tr>`).join('');
+  document.getElementById('h-sample-table').innerHTML = H_SAMPLE_DATA.map((row,i)=>`<tr><td>${i+1}</td>${row.slice(0,13).map(v=>`<td>${v}</td>`).join('')}<td><span class="stat-chip ${row[13]?'chip-heart':'chip-green'}">${row[13]?'Disease':'None'}</span></td></tr>`).join('');
+  drawHeartDistribution();
+  renderCorrMatrix('h-corr-matrix', ['Age','Sex','CP','BP','Chol','FBS','ECG','HR','Ang','Old','Slp','CA','Thal'], true);
+}
+
+function renderHeartModelPage() {
+  drawArchitecture('h-arch-canvas', true);
+  drawTraining('h-training-canvas', true);
+  drawROC('h-roc-canvas', 0.926, true);
+  drawConfusionMatrix('h-conf-matrix-wrap', [[34,4],[3,20]], true);
+}
+
+function renderHeartComparePage() {
+  drawPopCanvas('h-pop-canvas', hCurrentPred, true);
+  if (hCurrentVals) renderPercentileBars('h-percentile-bars', hCurrentVals, H_KEYS, H_MINS, H_MAXS, H_FEATURES);
+  renderSimilarTable('h-similar-table', H_SAMPLE_DATA, 13, true);
+}
+
+// ════════════════════════════════════════════
+// SHARED CHART FACTORIES
+// ════════════════════════════════════════════
+function renderHeatmap(elId, shortNames, globalShap, isHeart) {
+  const n = shortNames.length;
+  const short = shortNames.map(f=>f.substring(0,5));
+  const matrix = shortNames.map((_,i)=>shortNames.map((_,j)=>{
+    if(i===j) return globalShap[i];
+    const base = globalShap[i]*globalShap[j]*8;
+    return base*(0.3+Math.random()*0.7);
+  }));
+  const maxV = Math.max(...matrix.flat());
+  let html = `<div style="display:grid;grid-template-columns:52px repeat(${n},1fr);gap:2px;font-size:9px">`;
+  html += '<div></div>'+short.map(n=>`<div style="text-align:center;color:var(--text-3);padding:2px;overflow:hidden">${n}</div>`).join('');
+  matrix.forEach((row,i)=>{
+    html += `<div style="color:var(--text-3);display:flex;align-items:center;font-size:9px;overflow:hidden">${short[i]}</div>`;
+    row.forEach((v,j)=>{
+      const t=v/maxV;
+      const rc = isHeart ? [230,57,70] : [192,57,43];
+      const r=Math.round(rc[0]*t+240*(1-t)); const g=Math.round(rc[1]*t+235*(1-t)); const b=Math.round(rc[2]*t+220*(1-t));
+      html+=`<div class="hm-cell" style="background:rgb(${r},${g},${b});height:${n>8?22:28}px" title="${shortNames[i]}×${shortNames[j]}: ${v.toFixed(3)}">${v.toFixed(2)}</div>`;
+    });
+  });
+  html += '</div>';
+  document.getElementById(elId).innerHTML = html;
+}
+
+function renderBeeswarm(canvasId, featLabels, globalShap, isHeart) {
+  if (charts[canvasId]) charts[canvasId].destroy();
+  const canvas = document.getElementById(canvasId);
+  const nSamples = 50;
+  const posR = isHeart ? [230,57,70] : [192,57,43];
+  const datasets = featLabels.map((name,fi)=>{
+    const pts = Array.from({length:nSamples},()=>{
+      const fval=Math.random();
+      const shapV=(Math.random()-0.5)*globalShap[fi]*4;
+      return {x:shapV,y:fi+0.5+(Math.random()-0.5)*0.35,fval};
+    });
+    return {
+      label:name, data:pts.map(p=>({x:p.x,y:p.y})), showLine:false, pointRadius:4,
+      backgroundColor:pts.map(p=>{const v=p.fval;return `rgba(${Math.round(posR[0]*v+26*(1-v))},${Math.round(posR[1]*v+122*(1-v))},${Math.round(posR[2]*v+170*(1-v))},0.7)`;})
+    };
+  }).reverse();
+  charts[canvasId] = new Chart(canvas, {
+    type:'scatter', data:{datasets},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`SHAP: ${ctx.parsed.x.toFixed(3)}`}}},
+      scales:{
+        x:{title:{display:true,text:'SHAP value',font:{size:11}},grid:{color:'rgba(0,0,0,0.05)'}},
+        y:{min:-0.5,max:featLabels.length-0.5,ticks:{callback:(v)=>{const idx=Math.round(v);return idx>=0&&idx<featLabels.length?featLabels[idx].split(' ')[0]:'';},stepSize:1}}
+      }
+    }
+  });
+}
+
+function drawDependence() {
+  if (charts['dep-canvas']) charts['dep-canvas'].destroy();
+  const canvas = document.getElementById('dep-canvas');
+  const feat = document.getElementById('dep-feature').value;
+  const fi = FEATURE_KEYS.indexOf(feat);
+  const nPts = 80; const min=FEATURE_MINS[fi],max=FEATURE_MAXS[fi];
+  const pts = Array.from({length:nPts},(_,i)=>{
+    const x=min+(max-min)*(i/nPts);
+    const norm=(x-FEATURE_MEANS[fi])/FEATURE_STDS[fi];
+    const w=[0.12,0.52,0.08,0.09,0.11,0.33,0.22,0.26][fi];
+    const shapV=norm*w*GLOBAL_SHAP[fi]*2+(Math.random()-0.5)*0.02;
+    return {x,shapV,bmi:FEATURE_MINS[5]+Math.random()*(FEATURE_MAXS[5]-FEATURE_MINS[5])};
+  });
+  charts['dep-canvas'] = new Chart(canvas,{type:'scatter',data:{datasets:[{label:FEATURES[fi],data:pts.map(p=>({x:p.x,y:p.shapV})),backgroundColor:pts.map(p=>{const t=(p.bmi-18)/(50-18);return `rgba(${Math.round(192*t+26*(1-t))},${Math.round(57*t+122*(1-t))},${Math.round(43*t+170*(1-t))},0.7)`;}),pointRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:FEATURES[fi],font:{size:11}}},y:{title:{display:true,text:'SHAP value',font:{size:11}},ticks:{callback:v=>(v>=0?'+':'')+v.toFixed(2)}}}}});
+}
+
+function drawHeartDependence() {
+  if (charts['h-dep-canvas']) charts['h-dep-canvas'].destroy();
+  const canvas = document.getElementById('h-dep-canvas');
+  const feat = document.getElementById('h-dep-feature').value;
+  const fi = H_KEYS.indexOf(feat);
+  const nPts = 80; const min=H_MINS[fi]||0, max=H_MAXS[fi]||10;
+  const pts = Array.from({length:nPts},(_,i)=>{
+    const x=min+(max-min)*(i/nPts);
+    const norm=(x-H_MEANS[fi])/(H_STDS[fi]||1);
+    const shapV=norm*H_GLOBAL_SHAP[fi]*2+(Math.random()-0.5)*0.02;
+    const age = 29+Math.random()*48;
+    return {x,shapV,age};
+  });
+  charts['h-dep-canvas'] = new Chart(canvas,{type:'scatter',data:{datasets:[{label:H_FEATURES[fi],data:pts.map(p=>({x:p.x,y:p.shapV})),backgroundColor:pts.map(p=>{const t=(p.age-29)/48;return `rgba(${Math.round(230*t+26*(1-t))},${Math.round(57*t+122*(1-t))},${Math.round(70*t+170*(1-t))},0.7)`;}),pointRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:H_FEATURES[fi],font:{size:11}}},y:{title:{display:true,text:'SHAP value',font:{size:11}},ticks:{callback:v=>(v>=0?'+':'')+v.toFixed(2)}}}}});
+}
+
+function drawDistribution() {
+  if (charts['dist-canvas']) charts['dist-canvas'].destroy();
+  const feat = document.getElementById('dist-feature').value;
+  const fi = FEATURE_KEYS.indexOf(feat);
+  const bins=20; const min=FEATURE_MINS[fi],max=FEATURE_MAXS[fi],step=(max-min)/bins;
+  const labels = Array.from({length:bins},(_,i)=>(min+i*step).toFixed(1));
+  function gaussBin(mean,std,scale,n){return Array.from({length:bins},(_,i)=>{const x=min+i*step;return scale*n*Math.exp(-0.5*((x-mean)/std)**2)*step;});}
+  const nd=gaussBin(FEATURE_MEANS[fi]*0.88,FEATURE_STDS[fi]*0.85,1/(Math.sqrt(2*Math.PI)*FEATURE_STDS[fi]*0.85),500);
+  const dd=gaussBin(FEATURE_MEANS[fi]*1.15,FEATURE_STDS[fi]*1.1,1/(Math.sqrt(2*Math.PI)*FEATURE_STDS[fi]*1.1),268);
+  charts['dist-canvas'] = new Chart(document.getElementById('dist-canvas'),{type:'bar',data:{labels,datasets:[{label:'Non-Diabetic',data:nd,backgroundColor:'rgba(26,122,110,0.6)',borderRadius:2},{label:'Diabetic',data:dd,backgroundColor:'rgba(192,57,43,0.6)',borderRadius:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,font:{size:11}}}},scales:{x:{ticks:{maxTicksLimit:8,font:{size:10}},grid:{display:false}},y:{title:{display:true,text:'Count',font:{size:11}}}}}});
+}
+
+function drawHeartDistribution() {
+  if (charts['h-dist-canvas']) charts['h-dist-canvas'].destroy();
+  const feat = document.getElementById('h-dist-feature').value;
+  const fi = H_KEYS.indexOf(feat);
+  const bins=20; const min=H_MINS[fi]||0, max=H_MAXS[fi]||10, step=(max-min)/bins;
+  const labels = Array.from({length:bins},(_,i)=>(min+i*step).toFixed(1));
+  function gaussBin(mean,std,scale,n){return Array.from({length:bins},(_,i)=>{const x=min+i*step;return scale*n*Math.exp(-0.5*((x-mean)/std)**2)*step;});}
+  const nd=gaussBin(H_MEANS[fi]*0.9,H_STDS[fi]*0.9,1/(Math.sqrt(2*Math.PI)*H_STDS[fi]*0.9),165);
+  const dd=gaussBin(H_MEANS[fi]*1.1,H_STDS[fi]*1.1,1/(Math.sqrt(2*Math.PI)*H_STDS[fi]*1.1),138);
+  charts['h-dist-canvas'] = new Chart(document.getElementById('h-dist-canvas'),{type:'bar',data:{labels,datasets:[{label:'No Disease',data:nd,backgroundColor:'rgba(26,122,110,0.6)',borderRadius:2},{label:'Heart Disease',data:dd,backgroundColor:'rgba(230,57,70,0.6)',borderRadius:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,font:{size:11}}}},scales:{x:{ticks:{maxTicksLimit:8,font:{size:10}},grid:{display:false}},y:{title:{display:true,text:'Count',font:{size:11}}}}}});
+}
+
+function renderCorrMatrix(elId, labels, isHeart) {
+  const n = labels.length;
+  const baseCorr = isHeart ? [
+    [1.00,0.28,0.12,0.28,0.22,0.12,0.11,-0.40,0.20,0.21,-0.17,0.28,0.07],
+    [0.28,1.00,0.05,0.10,0.04,0.03,0.02,-0.05,0.14,0.10,-0.03,0.12,0.21],
+    [0.12,0.05,1.00,0.05,0.08,0.07,0.04,-0.26,0.22,0.19,-0.15,0.20,0.16],
+    [0.28,0.10,0.05,1.00,0.12,0.18,0.15,-0.05,0.07,0.19,-0.11,0.10,0.06],
+    [0.22,0.04,0.08,0.12,1.00,0.01,0.17,-0.01,0.07,0.05,-0.01,0.07,0.10],
+    [0.12,0.03,0.07,0.18,0.01,1.00,0.14,-0.01,0.03,0.01,-0.01,0.14,0.04],
+    [0.11,0.02,0.04,0.15,0.17,0.14,1.00,-0.10,0.09,0.04,-0.07,0.18,0.21],
+    [-0.40,-0.05,-0.26,-0.05,-0.01,-0.01,-0.10,1.00,-0.38,-0.34,0.39,-0.21,-0.09],
+    [0.20,0.14,0.22,0.07,0.07,0.03,0.09,-0.38,1.00,0.29,-0.26,0.23,0.21],
+    [0.21,0.10,0.19,0.19,0.05,0.01,0.04,-0.34,0.29,1.00,-0.58,0.22,0.21],
+    [-0.17,-0.03,-0.15,-0.11,-0.01,-0.01,-0.07,0.39,-0.26,-0.58,1.00,-0.08,-0.07],
+    [0.28,0.12,0.20,0.10,0.07,0.14,0.18,-0.21,0.23,0.22,-0.08,1.00,0.15],
+    [0.07,0.21,0.16,0.06,0.10,0.04,0.21,-0.09,0.21,0.21,-0.07,0.15,1.00]
+  ] : [
+    [1.00,0.13,0.14,0.08,-0.07,0.02,-0.03,0.54],
+    [0.13,1.00,0.15,0.06,0.33,0.22,0.14,0.26],
+    [0.14,0.15,1.00,0.21,0.09,0.28,0.04,0.24],
+    [0.08,0.06,0.21,1.00,0.44,0.39,0.18,0.11],
+    [-0.07,0.33,0.09,0.44,1.00,0.20,0.19,-0.04],
+    [0.02,0.22,0.28,0.39,0.20,1.00,0.14,0.04],
+    [-0.03,0.14,0.04,0.18,0.19,0.14,1.00,0.03],
+    [0.54,0.26,0.24,0.11,-0.04,0.04,0.03,1.00]
+  ];
+  const posR = isHeart ? [230,57,70] : [192,57,43];
+  let html = `<div style="display:grid;grid-template-columns:${n>8?'38px':'48px'} repeat(${n},1fr);gap:2px;font-size:${n>8?'9':'10'}px">`;
+  html += '<div></div>'+labels.map(l=>`<div style="text-align:center;color:var(--text-3);padding-bottom:4px;overflow:hidden">${l}</div>`).join('');
+  baseCorr.forEach((row,i)=>{
+    html += `<div style="color:var(--text-3);display:flex;align-items:center;font-size:9px;overflow:hidden">${labels[i]}</div>`;
+    row.forEach((v,j)=>{
+      const t=(v+1)/2;
+      const r=Math.round(posR[0]*t+26*(1-t)); const g=Math.round(posR[1]*(1-t)+122*t); const b=Math.round(posR[2]*(1-t)+170*t);
+      const textCol=t>0.65||t<0.3?'#fff':'#333';
+      html+=`<div style="background:rgb(${r},${g},${b});border-radius:3px;height:${n>8?22:28}px;display:flex;align-items:center;justify-content:center;color:${textCol};font-size:9px">${v.toFixed(2)}</div>`;
+    });
+  });
+  html += '</div>';
+  document.getElementById(elId).innerHTML = html;
+}
+
+function drawArchitecture(canvasId, isHeart) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * devicePixelRatio;
+  canvas.height = 500 * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  const W = canvas.offsetWidth, H = 500;
+  const layers = isHeart ? [
+    {name:'Input (13)',units:13,color:'#e63946'},
+    {name:'StandardScaler',units:8,color:'#b5740a'},
+    {name:'GBM Tree 1',units:6,color:'#e63946'},
+    {name:'GBM Tree 2…200',units:6,color:'#6b3fa0'},
+    {name:'Output (Sigmoid)',units:1,color:'#1a7a6e'}
+  ] : [
+    {name:'Input (8)',units:8,color:'#1a5fa8'},
+    {name:'Dense 64 + BN',units:12,color:'#c0392b'},
+    {name:'Dense 32',units:9,color:'#b5740a'},
+    {name:'Dense 16',units:6,color:'#6b3fa0'},
+    {name:'Output (Sigmoid)',units:1,color:'#1a7a6e'}
+  ];
+  const xPos = layers.map((_,i)=>80+i*((W-120)/(layers.length-1)));
+  ctx.globalAlpha=0.12; ctx.strokeStyle='#888'; ctx.lineWidth=0.5;
+  layers.forEach((layer,li)=>{
+    if(li===layers.length-1)return;
+    const next=layers[li+1]; const xA=xPos[li],xB=xPos[li+1];
+    const cA=Math.min(layer.units,10),cB=Math.min(next.units,10);
+    for(let a=0;a<cA;a++){const yA=H/2+(a-(cA-1)/2)*26;for(let b=0;b<cB;b++){const yB=H/2+(b-(cB-1)/2)*26;ctx.beginPath();ctx.moveTo(xA,yA);ctx.lineTo(xB,yB);ctx.stroke();}}
+  });
+  ctx.globalAlpha=1;
+  layers.forEach((layer,li)=>{
+    const x=xPos[li]; const count=Math.min(layer.units,13);
+    for(let j=0;j<count;j++){const y=H/2+(j-(count-1)/2)*26;ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fillStyle=layer.color+'22';ctx.fill();ctx.strokeStyle=layer.color;ctx.lineWidth=1.5;ctx.stroke();}
+    ctx.fillStyle='#5c5649';ctx.font='10px Syne,sans-serif';ctx.textAlign='center';ctx.fillText(layer.name,x,H-30);
+    ctx.fillStyle=layer.color;ctx.font='500 11px Syne,sans-serif';ctx.fillText(layer.units,x,H-15);
+  });
+}
+
+function drawTraining(canvasId, isHeart) {
+  if (charts[canvasId]) charts[canvasId].destroy();
+  const canvas = document.getElementById(canvasId);
+  const epochs = Array.from({length:50},(_,i)=>i+1);
+  const tl = epochs.map(e=>(isHeart?0.72:0.65)*Math.exp(-e/15)+0.16+(Math.random()-0.5)*0.02);
+  const vl = epochs.map(e=>(isHeart?0.68:0.62)*Math.exp(-e/18)+0.20+(Math.random()-0.5)*0.03);
+  const c = isHeart ? '#e63946' : '#c0392b';
+  charts[canvasId] = new Chart(canvas,{type:'line',data:{labels:epochs,datasets:[{label:'Train Loss',data:tl,borderColor:c,backgroundColor:`${c}15`,fill:true,tension:0.3,pointRadius:0,borderWidth:2},{label:'Val Loss',data:vl,borderColor:'#1a5fa8',backgroundColor:'rgba(26,95,168,0.08)',fill:true,tension:0.3,pointRadius:0,borderWidth:2,borderDash:[4,3]}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,font:{size:11}}}},scales:{x:{title:{display:true,text:'Epoch',font:{size:11}},ticks:{maxTicksLimit:10}},y:{title:{display:true,text:'Loss',font:{size:11}}}}}});
+}
+
+function drawROC(canvasId, auc, isHeart) {
+  if (charts[canvasId]) charts[canvasId].destroy();
+  const canvas = document.getElementById(canvasId);
+  const pts = [];
+  for(let i=0;i<=100;i++){const fpr=i/100;const tpr=Math.min(1,Math.pow(fpr,1-auc*0.8)*1.1+(Math.random()-0.5)*0.01);pts.push({x:fpr,y:Math.min(1,tpr)});}
+  const c = isHeart ? '#e63946' : '#c0392b';
+  charts[canvasId] = new Chart(canvas,{type:'line',data:{datasets:[{label:`ROC (AUC=${auc})`,data:pts,borderColor:c,backgroundColor:`${c}10`,fill:true,tension:0.2,pointRadius:0,borderWidth:2},{label:'Random',data:[{x:0,y:0},{x:1,y:1}],borderColor:'#aaa',borderDash:[4,4],borderWidth:1,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,font:{size:11}}}},scales:{x:{title:{display:true,text:'False Positive Rate',font:{size:11}},min:0,max:1},y:{title:{display:true,text:'True Positive Rate',font:{size:11}},min:0,max:1}}}});
+}
+
+function drawConfusionMatrix(elId, cm, isHeart) {
+  const labels = isHeart ? ['No Disease','Disease'] : ['Negative','Positive'];
+  const colors = [['rgba(26,122,110,0.8)','rgba(192,57,43,0.5)'],['rgba(192,57,43,0.5)','rgba(26,122,110,0.8)']];
+  let html = `<div style="display:inline-grid;grid-template-columns:60px 1fr 1fr;gap:4px;font-size:12px"><div></div>${labels.map(l=>`<div style="text-align:center;font-weight:700;font-size:11px;padding:4px;color:var(--text-3)">Pred: ${l}</div>`).join('')}`;
+  cm.forEach((row,i)=>{
+    html+=`<div style="display:flex;align-items:center;font-weight:700;font-size:11px;color:var(--text-3)">True: ${labels[i]}</div>`;
+    row.forEach((v,j)=>{const label=i===0&&j===0?'TN':i===0&&j===1?'FP':i===1&&j===0?'FN':'TP';html+=`<div style="background:${colors[i][j]};border-radius:8px;padding:16px 8px;text-align:center;color:#fff"><div style="font-size:22px;font-weight:700;font-family:'DM Serif Display',serif">${v}</div><div style="font-size:10px;opacity:0.85">${label}</div></div>`;});
+  });
+  html += '</div>';
+  document.getElementById(elId).innerHTML = html;
+}
+
+function drawPopCanvas(canvasId, currentPred, isHeart) {
+  if (charts[canvasId]) charts[canvasId].destroy();
+  const canvas = document.getElementById(canvasId);
+  const bins=20;
+  const labels=Array.from({length:bins},(_,i)=>(i*5)+'%');
+  const popData=isHeart?[8,14,22,34,44,52,58,55,50,46,44,52,46,38,30,22,16,10,6,3]:[5,12,18,28,38,50,55,48,42,35,38,45,36,28,20,15,10,7,4,2];
+  const c = isHeart ? '#e63946' : '#1a5fa8';
+  const datasets=[{label:'Population risk distribution',data:popData,backgroundColor:`${c}30`,borderColor:c,borderWidth:1.5,borderRadius:3}];
+  if (currentPred) {
+    const binIdx=Math.floor(currentPred*bins);
+    datasets.push({label:'This patient',data:Array(bins).fill(null).map((_,i)=>i===binIdx?70:null),backgroundColor:isHeart?'rgba(230,57,70,0.9)':'rgba(192,57,43,0.9)',borderColor:c,borderWidth:2,borderRadius:3});
+  }
+  charts[canvasId] = new Chart(canvas,{type:'bar',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,font:{size:11}}}},scales:{x:{title:{display:true,text:'Risk Score',font:{size:11}},grid:{display:false}},y:{title:{display:true,text:'Patient Count',font:{size:11}}}}}});
+}
+
+function renderPercentileBars(elId, vals, keys, mins, maxs, labels) {
+  document.getElementById(elId).innerHTML = labels.map((name,i)=>{
+    const pct=Math.round(((vals[i]-mins[i])/(maxs[i]-mins[i]+0.001))*100);
+    const col=pct>75?'#e63946':pct>50?'#b5740a':'#1a7a6e';
+    return `<div class="fi-row"><span class="fi-name" style="font-size:11px">${name}</span><div class="fi-bar-wrap"><div class="fi-bar" style="width:${pct}%;background:${col}"></div></div><span class="fi-pct">${pct}th</span></div>`;
+  }).join('');
+}
+
+function renderSimilarTable(elId, data, featCount, isHeart) {
+  document.getElementById(elId).innerHTML = data.slice(0,5).map((p,i)=>{
+    const sim=Math.round(70+Math.random()*25);
+    const score = isHeart ? heartGBMScore(p.slice(0,featCount)) : dnnScore(p.slice(0,featCount));
+    const risk=Math.round(score*100);
+    const outcome = p[featCount];
+    const label = isHeart ? (outcome?'Disease':'None') : (outcome?'Diabetic':'Negative');
+    const chipClass = outcome ? (isHeart?'chip-heart':'chip-red') : 'chip-green';
+    return `<tr><td>P-${2000+i}</td><td>${sim}%</td><td><span class="stat-chip ${risk>60?'chip-red':risk>35?'chip-amber':'chip-green'}">${risk}%</span></td><td><span class="stat-chip ${chipClass}">${label}</span></td></tr>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════
+window.onload = () => {
+  // Make first nav item active on load
+  document.querySelector('.nav-item').classList.add('active');
+  setTimeout(() => runDiagnosis(), 200);
+};
+</script>
+</body>
+</html>

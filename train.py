@@ -1,44 +1,84 @@
+"""
+train.py — Run this ONCE to train the model and save model_bundle.pkl
+Usage:  python train.py
+"""
+
 import pandas as pd
 import numpy as np
-import pickle
-from sklearn.model_selection import train_test_split
+import joblib
+from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.preprocessing import StandardScaler
-import tensorflow as tf
-from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import Dense
+from sklearn.metrics import (accuracy_score, roc_auc_score,
+                              confusion_matrix, roc_curve,
+                              classification_report)
+import shap
+import warnings
+warnings.filterwarnings("ignore")
 
-# Load dataset
-df = pd.read_csv("data/diabetes.csv")
+# ── Load data ──────────────────────────────────────────────
+print("📂 Loading dataset...")
+df = pd.read_csv("heart.csv")
+X  = df.drop("target", axis=1)
+y  = df["target"]
 
-X = df.drop("Outcome", axis=1)
-y = df["Outcome"]
-
-# Scaling
-scaler = StandardScaler()
-X_scaled = scaler.fit_transform(X)
-
-# Save scaler
-with open("model/scaler.pkl", "wb") as f:
-    pickle.dump(scaler, f)
-
-# Split
+# ── Split & scale ──────────────────────────────────────────
 X_train, X_test, y_train, y_test = train_test_split(
-    X_scaled, y, test_size=0.2, random_state=42
+    X, y, test_size=0.2, random_state=42, stratify=y
 )
+scaler    = StandardScaler()
+X_train_s = scaler.fit_transform(X_train)
+X_test_s  = scaler.transform(X_test)
 
-# Model
-model = Sequential([
-    Dense(16, activation='relu', input_shape=(X_train.shape[1],)),
-    Dense(8, activation='relu'),
-    Dense(1, activation='sigmoid')
-])
+# ── Train ──────────────────────────────────────────────────
+print("🧠 Training Gradient Boosting Classifier...")
+model = GradientBoostingClassifier(
+    n_estimators=200,
+    learning_rate=0.08,
+    max_depth=4,
+    random_state=42
+)
+model.fit(X_train_s, y_train)
 
-model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
+# ── Metrics ────────────────────────────────────────────────
+preds = model.predict(X_test_s)
+proba = model.predict_proba(X_test_s)[:, 1]
+acc   = accuracy_score(y_test, preds)
+auc   = roc_auc_score(y_test, proba)
+cv    = cross_val_score(model, scaler.transform(X), y, cv=5).mean()
+fpr, tpr, _ = roc_curve(y_test, proba)
+cm    = confusion_matrix(y_test, preds)
 
-# Train
-model.fit(X_train, y_train, epochs=50, batch_size=16)
+print(f"   Accuracy : {acc*100:.2f}%")
+print(f"   AUC-ROC  : {auc*100:.2f}%")
+print(f"   5-Fold CV: {cv*100:.2f}%")
+print(classification_report(y_test, preds, target_names=["No Disease","Disease"]))
 
-# Save model
-model.save_weights("model/model.weights.h5")
+# ── SHAP ───────────────────────────────────────────────────
+print("🔍 Computing SHAP values...")
+explainer = shap.TreeExplainer(model)
+shap_vals = explainer.shap_values(X_test_s)
 
-print("✅ Model and scaler saved!")
+# ── Save bundle ────────────────────────────────────────────
+bundle = {
+    "model"        : model,
+    "scaler"       : scaler,
+    "explainer"    : explainer,
+    "shap_vals"    : shap_vals,
+    "X_train"      : X_train,
+    "X_test"       : X_test,
+    "y_train"      : y_train,
+    "y_test"       : y_test,
+    "preds"        : preds,
+    "proba"        : proba,
+    "acc"          : acc,
+    "auc"          : auc,
+    "cv"           : cv,
+    "fpr"          : fpr,
+    "tpr"          : tpr,
+    "cm"           : cm,
+    "feature_names": list(X.columns),
+    "df"           : df,
+}
+joblib.dump(bundle, "model_bundle.pkl")
+print("✅ Saved → model_bundle.pkl  (load this in app.py)")
